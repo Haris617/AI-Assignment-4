@@ -65,7 +65,12 @@ CHALLENGE_PARALLAX = 0.10      # 3-D parallax residual needed (flat photo ~0)
 CHALLENGE_MAX_JUMP = 0.15      # max per-frame face-shape change / eye distance (photo swap);
                                # a real turn at 15 fps changes shape ~0.04 per frame
 TEXTURE_THRESHOLD = 0.50       # P(real) from the texture SVM
-LIVENESS_MODE = "both"         # "none" | "texture" | "challenge" | "both"
+# "texture" = freestyle (default): no instructions, passive texture check, decided from a few
+#             frames. "both" = strict: head-turn challenge AND texture (stops more spoofs, but
+#             every student has to turn their head). "challenge" / "none" for the ablation.
+LIVENESS_MODE = "texture"
+FREESTYLE_FRAMES = 3           # freestyle: frames looked at before deciding
+FREESTYLE_VOTES = 2            # ... of which at least this many must be a confident ACCEPT
 
 # ---- Privacy -------------------------------------------------------------------
 TEMPLATE_RETENTION_DAYS = 150  # ~ one semester, then templates are purged

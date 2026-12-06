@@ -207,22 +207,18 @@ Run cells **1**, **1b** and **2**, then in order:
 2. **Cell 7a**: set `COURSE` (e.g. `CSC-325`) and run it once (and again after enrolling someone new).
 3. **Cell 7b**: the **live camera**. Run it once and leave it running; people come in front of the camera one after another.
    - Allow the camera when the browser asks. A box with the name appears on each face.
-   - Above the video comes the instruction: *Look straight at the camera*, then a random *Turn your head to YOUR LEFT / RIGHT*, three times. Return to the centre after each turn. Turn **smoothly, not in one jerk**.
-   - The result appears in red above the video: **PRESENT**, **ALREADY MARKED**, **REVIEW**, **UNKNOWN** or **SPOOF?**.
-     Someone who is already marked still has to do the head turns before *ALREADY MARKED* appears, so a photo of them gets **SPOOF?**.
-   - **Before the spoof demo, train the texture model** (Step 8, first cell of section 5). Until then only the head-turn
-     check is active: it stops flat photos and phone screens, but a printed photo that is strongly **bent** can fake depth,
-     and only the texture model catches that.
-   - Click **Stop** when finished.
-   - **The grey status line is a turn meter**, e.g. `turn 1/3 LEFT: now +0.07, need +0.18`. Turn until "now" passes
-     "need", then come back to the centre. The 10 s timer only starts once you have looked straight.
-   - **If your real face gets SPOOF?**, the red line says why, after the dash. What to do:
-     - `timeout: 1 of 3 turns done`: turn further or faster, or set `CHALLENGE_TIMEOUT_S` to 15 and/or `CHALLENGE_YAW` to 0.15 in `config.py`.
-     - `turned the wrong way (asked LEFT, yaw -0.25)`: if this happens every time you turn the way you're asked, the webcam image is mirrored. Tell me and I'll flip it.
-     - `discontinuous motion`: turn smoothly, not in one jerk (Colab only processes a few frames per second).
-     - `texture check failed: P(real) 0.31`: the texture model was trained on too little data. Record more `liveness/real` clips (several people, the same webcam) and rerun the first cell of section 5.
-     - After any change to `config.py`: Restart session, then cells 1, 1b, 2, 7a.
-   - Stuck on "Look straight at the camera"? The meter shows `now` vs `need within +/-0.10`. Put the webcam straight in front of you at eye height.
+   - **Freestyle (default, `LIVENESS = 'texture'` in 7a):** just look at the camera for about a second. No instructions.
+     After 3 frames you are marked **PRESENT** if at least 2 of them confidently match you and the texture (anti-spoof) check passes.
+   - The result appears in red above the video: **PRESENT**, **ALREADY MARKED**, **REVIEW**, **UNKNOWN** or **SPOOF?**, with the reason after the dash.
+   - **REVIEW instead of PRESENT?** The reason says why:
+     - `image problems: blurry` / `too_dark`: more light on your face, sit closer, clean the webcam lens.
+     - `low confidence` (score 0.30-0.45): your enrollment is weak. Enroll yourself again with **4b** in the same place and light, then run 7a again.
+   - **Train the texture model before the spoof demo** (first cell of section 5). Until it is trained, freestyle mode has
+     **no** spoof protection: a photo of an enrolled student will be marked. 7a prints a warning while that is the case.
+   - **Strict mode** (`LIVENESS = 'both'` in 7a, e.g. for the live-spoof part of the demo): random head turns as well.
+     The grey line is then a turn meter (`turn 1/3 LEFT: now +0.07, need +0.18`): turn until "now" passes "need", then back to the centre.
+     If your real face gets SPOOF? there, the reason says what happened (timeout, turned the wrong way, discontinuous motion).
+   - Click **Stop** when finished. After any change to `config.py`: Restart session, then cells 1, 1b, 2, 7a.
 4. **Cell 7c** (class photo): upload a group photo; every face gets a box and a result.
 5. **Cell 8**: prints a link. Open it and log in with your Step 1 password. This is the admin website:
    - sessions and roster
@@ -267,9 +263,9 @@ Record the screen with **Win + G** (Xbox Game Bar) or OBS Studio while you use t
 |---|---|
 | 0:00–1:00 | Who you are, the problem, and that it runs in Google Colab |
 | 1:00–2:00 | Enroll one member live (cell 4b) |
-| 2:00–3:30 | Cell 7b live camera: a real person does the head turns → PRESENT; does them again → ALREADY MARKED |
+| 2:00–3:30 | Cell 7b live camera (freestyle): a real person looks at the camera → PRESENT; stays → ALREADY MARKED |
 | 3:30–4:00 | Same live view, a non-enrolled person steps in → UNKNOWN |
-| 4:00–6:00 | **Live spoofing**, same live view: printed photo → SPOOF?; phone photo → SPOOF?; replayed video → SPOOF? |
+| 4:00–6:00 | **Live spoofing**: printed photo, phone photo, replayed video → SPOOF? (texture model trained). Then 7a with `LIVENESS = 'both'` (strict mode): show the head turns and a photo failing them |
 | 6:00–6:30 | Cell 7c (class photo): many faces at once |
 | 6:30–8:00 | Admin website (cell 8): confirm a review case, correct a record, export CSV, delete a student, access log |
 | 8:00–9:30 | Results in the report: EER, ROC/DET figure, APCER/BPCER table, threshold choice, recommendation |

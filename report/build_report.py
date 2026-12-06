@@ -225,8 +225,9 @@ if LFW:
     lat = LFW["latency"]["median_ms"]
     P(f"We built a face-recognition attendance system that detects every face in a camera frame or "
       f"class photo, recognises enrolled students with an open-set matcher (unknown people are "
-      f"rejected, not forced onto the nearest student), checks liveness with two complementary "
-      f"methods, and stores only encrypted face templates. On the public LFW benchmark the "
+      f"rejected, not forced onto the nearest student), checks liveness (a passive texture check "
+      f"by default, plus an optional head-turn challenge for a strict mode), and stores only "
+      f"encrypted face templates. On the public LFW benchmark the "
       f"embedding model reaches an equal error rate of {pct(v['EER'], 2)} "
       f"(10-fold accuracy {pct(v['accuracy_10fold_mean'], 2)}). In an open-set test with 40 enrolled "
       f"identities and {LFW['identification']['protocol']['unknown_identities']} unknown people, "
@@ -290,7 +291,7 @@ T(["Error", "Who is hurt", "Cost", "Design response"], [
      "of being marked absent unfairly", "Review zone + manual confirmation + appeals; never "
      "auto-mark absent from a single failed attempt"],
     ["Spoof accepted", "Institution", "High (same as false accept, but deliberate)",
-     "Two liveness methods, AND fusion"],
+     "Texture check on every mark; head-turn challenge as an optional strict mode"],
     ["Bona fide rejected as spoof", "The student", "Medium", "Retry, then teacher confirmation"],
     ["Data breach", "All students", "Very high: biometrics cannot be changed like a password",
      "Embeddings only, encryption, key separation, retention, minimal data"],
@@ -323,11 +324,11 @@ P("Attacker: a student who wants a friend marked present, or an outsider after t
   "database. Assets: attendance integrity and the students' face templates. Ratings are "
   "1 (low) to 3 (high); risk = likelihood x impact.")
 T(["Attack", "Likelihood", "Impact", "Risk", "Mitigation in our system", "Residual risk"], [
-    ["Printed photo of an absent student", "3", "2", "6", "Texture check (print artefacts); head-turn challenge with nose-parallax test (a flat photo has none)", "Low"],
-    ["Photo on a phone / laptop screen", "3", "2", "6", "Texture check (moire, glare, colour gamut); parallax test", "Low-medium"],
-    ["Replay of a video of the student", "2", "2", "4", "Random 3-step turn order (a blind replay passes with p = 1/8); texture check on the screen", "Medium"],
+    ["Printed photo of an absent student", "3", "2", "6", "Texture check (print artefacts); strict mode adds the head-turn challenge with nose-parallax test (a flat photo has none)", "Low (strict) / low-medium (freestyle)"],
+    ["Photo on a phone / laptop screen", "3", "2", "6", "Texture check (moire, glare, colour gamut); strict mode adds the parallax test", "Low-medium"],
+    ["Replay of a video of the student", "2", "2", "4", "Texture check on the screen; strict mode adds a random 3-step turn order (a blind replay passes with p = 1/8)", "Medium"],
     ["Bent printed photo (curved so the eyes recede)", "2", "2", "4", "Texture check only: our simulation shows a print bent by 10 mm or more and turned 35-55 degrees can fake the nose parallax", "Medium"],
-    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Motion-continuity test: face shape may not jump between frames; texture check on the prints", "Low-medium (hiding the face between swaps restarts the continuity test)"],
+    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Texture check on the prints; in strict mode also the motion-continuity test", "Low-medium"],
     ["3-D mask / deepfake injection", "1", "3", "3", "Out of scope for laptop hardware; teacher review and spot checks", "Medium (accepted)"],
     ["Look-alike / twin", "1", "2", "2", "Margin rule: ambiguous matches go to review", "Low"],
     ["Enrollment fraud (someone enrols in another's name)", "1", "3", "3", "Enrollment only in front of the teacher with student ID card; consent form signed", "Low"],
@@ -426,7 +427,7 @@ H("5. System design")
 P("The pipeline is: camera frame -> detection -> quality check -> alignment + embedding -> "
   "open-set matching -> liveness -> database / review queue -> admin interface. "
   "A change in one stage affects the others: a stricter quality gate lowers false accepts but "
-  "raises the review load, and the liveness challenge adds seconds per student.")
+  "raises the review load, and the strict head-turn challenge adds seconds per student.")
 T(["Component", "Choice", "Alternatives considered and why rejected"], [
     ["Detector", "YuNet CNN (0.2 MB, multi-face, 5 landmarks)", "Haar / HOG: many misses on side angles and low light; MTCNN / RetinaFace: slower on CPU"],
     ["Recognition", "Embedding-based: SFace (128-d embedding, 39 MB ONNX), cosine matching", "LBPH / Eigenfaces: far less robust to light and pose; fine-tuned CNN classifier: needs retraining on every new student and is closed-set; ArcFace-R100: somewhat more accurate but several times slower and ~250 MB"],
@@ -466,14 +467,21 @@ P("Colour-texture analysis. Recaptured faces lose fine skin texture and gain pri
   "screen moire, glare and a compressed colour gamut. We extract rotation-invariant uniform "
   "LBP histograms (radius 1 and 2) on the Y, Cr and Cb channels, four FFT band-energy and "
   "peak features, and six HSV saturation / brightness / glare statistics (70 features). An "
-  "RBF-SVM outputs P(real). In live mode the score is averaged over the frames of the challenge.")
-P("Fusion. Both checks must pass (AND). This is a security-first choice: the challenge stops "
-  "flat prints and screens (a flat face cannot move its nose relative to its eyes, so a tilted "
-  "photo never even registers as a head turn), and the texture check stops what the geometry "
-  "cannot: replayed videos that happen to match the turn order and strongly bent prints, which "
-  "do acquire some depth. Every recognised person at the camera goes through both checks, also "
-  "one who is already marked present, so a photo of a present student is flagged as SPOOF? "
-  "instead of being shown as already marked. Section 6.4 compares none / texture / challenge / both.")
+  "RBF-SVM outputs P(real). In live mode the score is averaged over the frames of the person at the camera.")
+P("Two operating modes. Freestyle (the default, LIVENESS_MODE = 'texture'): the student just "
+  f"looks at the camera; after {config.FREESTYLE_FRAMES} recognised frames they are marked if at "
+  f"least {config.FREESTYLE_VOTES} are a confident ACCEPT of the same student and the texture "
+  "check passes, so one blurred frame from a weak webcam neither marks nor blocks anyone. Strict "
+  "(LIVENESS_MODE = 'both'): the head-turn challenge AND the texture check must pass. The "
+  "challenge stops flat prints and screens (a flat face cannot move its nose relative to its "
+  "eyes, so a tilted photo never even registers as a head turn), and the texture check stops "
+  "what the geometry cannot: replayed videos that happen to match the turn order and strongly "
+  "bent prints. We made freestyle the default after testing in Colab: at about 2 frames per "
+  "second the challenge took long, real students failed it on a low-quality webcam, and users "
+  "found the instructions annoying. Strict mode remains one setting away for courses where "
+  "proxy attendance is a real problem. In both modes every recognised person at the camera is "
+  "checked, also one who is already marked present, so a photo of a present student is not "
+  "shown as already marked. Section 6.4 compares none / texture / challenge / both.")
 H("5.3 Privacy by design", 2)
 for s in ["Data minimisation: only 128-d embeddings are stored. Raw enrollment images are discarded after "
           "embedding (KEEP_RAW_IMAGES = False).",
@@ -496,18 +504,18 @@ for s in ["Data minimisation: only 128-d embeddings are stored. Raw enrollment i
     B(s)
 H("5.4 Interface", 2)
 P("The kiosk shows a coloured box per face (green PRESENT, amber REVIEW, red UNKNOWN, magenta "
-  "SPOOF?) and the current challenge prompt. The password-protected admin web page lists the "
+  "SPOOF?) and, in strict mode, the head-turn prompt. The password-protected admin web page lists the "
   "sessions; for each session it shows the review queue (confirm or reject, with explanation), "
   "the full roster with manual correction, a CSV export, the enrolled students with expiry dates "
   "and a delete button, and the access log. Because no face images are stored, a review case is "
   "settled by the teacher in the room (calling the student's name) during the same lecture, "
   "which is also the manual fallback when the camera fails. The same pipeline also runs in "
   "Google Colab: the browser sends each webcam frame to the notebook and gets the boxes, names "
-  "and head-turn prompt back on top of the live video (about 4-8 frames per second there, so the "
-  "frame-to-frame continuity test is weaker than with a local camera at 30 frames per second; "
-  "nothing is saved).")
+  "(and in strict mode the head-turn prompt) back on top of the live video. Only the box data "
+  "travels back, but the browser round trip still limits Colab to a few frames per second, far "
+  "below a local camera; nothing is saved.")
 F(FIG / "demo_live_view.jpg", "Live view, rendered by the real pipeline on a demo frame made of public "
-  "LFW photos: an enrolled student during the head-turn challenge and a stranger (UNKNOWN).", 14)
+  "LFW photos: an enrolled student during the strict-mode head-turn challenge and a stranger (UNKNOWN).", 14)
 F(FIG / "demo_admin_session.png", "Admin page for one session (demo data): review queue with the reason "
   "for each flag, and the roster with manual correction and CSV export.", 15)
 
@@ -688,14 +696,13 @@ if LFW:
       "Latency per frame with one face, 640x480, laptop CPU", widths=[8, 4])
     P(f"Footprint: detector {fp['yunet']:.2f} MB + recogniser {fp['sface']:.1f} MB; one student's "
       f"encrypted templates take a few tens of KB, so a class of 50 needs well under 5 MB. Model "
-      f"and database together fit easily on a Raspberry Pi-class device. The challenge-response "
-      f"takes 3-6 s of the student's time; that, not computation, dominates entry time "
-      f"(Section 8). The turns must be done within {config.CHALLENGE_TIMEOUT_S:.0f} s of the "
-      f"first straight look (a slow start does not count), after which the attempt is flagged "
-      f"for the teacher. Texture-only mode decides after 5 frames, well under a "
-      f"second. In Google Colab the browser round trip limits the live view to about 4-8 frames "
-      f"per second, which is still enough for the head-turn check; a local camera runs at the "
-      f"camera's frame rate.")
+      f"and database together fit easily on a Raspberry Pi-class device. Freestyle mode decides "
+      f"after {config.FREESTYLE_FRAMES} recognised frames: about "
+      f"{config.FREESTYLE_FRAMES * m['total_per_frame'] / 1000:.2f} s of computation on this laptop "
+      f"with a local camera, and about 1-2 s in Google Colab, where the browser round trip limits "
+      f"the live view to a few frames per second (about 2 in our tests). Strict mode adds the "
+      f"head-turn challenge, 3-6 s of the student's time, capped at {config.CHALLENGE_TIMEOUT_S:g} s "
+      f"after the first straight look; that, not computation, then dominates entry time (Section 8).")
 H("6.7 Fairness", 2)
 if OWN and OWN.get("fairness"):
     rows = [[attr, g, r["n_people"], r["n_probes"], pct(r["recall"]), pct(r["FRR_at_T_ACCEPT"]),
@@ -813,7 +820,11 @@ T(["Setting", "Value", "Justification"], [
     ["Templates per student", f"10-{config.ENROLL_MAX_TEMPLATES}, no augmentation", "Ablation: recall saturates at 3; augmentation raised FPIR"],
     ["T_accept / T_review / margin", f"{config.T_ACCEPT} / {config.T_REVIEW} / {config.MIN_MARGIN}", "Above every LFW impostor score (1:N safety); review zone from the EER"],
     ["Quality gate", "on", "Blurred / dark / side faces go to review, never auto-accepted"],
-    ["Liveness", f"{config.LIVENESS_MODE}: {config.CHALLENGE_STEPS}-step challenge AND texture >= {config.TEXTURE_THRESHOLD}", "Security-first; see Section 6.4"],
+    ["Liveness", (f"freestyle: texture >= {config.TEXTURE_THRESHOLD}, {config.FREESTYLE_VOTES} of "
+                  f"{config.FREESTYLE_FRAMES} frames ACCEPT" if config.LIVENESS_MODE == "texture" else
+                  f"{config.LIVENESS_MODE}: {config.CHALLENGE_STEPS}-step challenge AND texture >= "
+                  f"{config.TEXTURE_THRESHOLD}"),
+     "Usability first by default; strict mode ('both') when spoofing is a real risk (Section 6.4, 8)"],
     ["Retention", f"{config.TEMPLATE_RETENTION_DAYS} days templates", "One semester; consent form"],
 ], "Final configuration", widths=[4, 5, 7])
 
@@ -829,11 +840,13 @@ for lead, s in [
      "(FAR <= 0.1%), so proxies are very unlikely, and genuine students who fall below it are "
      "sent to review, not rejected. The convenience cost is a few clicks for the teacher, "
      "measured by the review rate."),
-    ("Spoof resistance vs usability. ", "The head-turn challenge adds a few seconds per student. "
-     "At a door with 50 students this is the main cost of the system. A teacher who mainly "
-     "worries about printed photos could switch to texture-only (LIVENESS_MODE = 'texture', "
-     "about 1 s per student) and accept a weaker defence against screen and video replay "
-     "(compare the 'texture only' and 'both' rows in Section 6.4)."),
+    ("Spoof resistance vs usability. ", "This is the trade-off we changed our mind on. The "
+     "head-turn challenge is the stronger defence, but in real use it added several seconds per "
+     "student, failed real students on a low-quality webcam at a low frame rate, and annoyed "
+     "users. We therefore deploy freestyle by default (texture only, about 1-2 s, no "
+     "instructions) and accept a weaker defence against screen and video replay, which the "
+     "'texture only' and 'both' rows in Section 6.4 quantify. The teacher can switch to strict "
+     "mode with one setting, for example for an exam or after a proxy incident."),
     ("Utility vs privacy. ", "We store embeddings, not images. The price is that changing the "
      "model (a new SFace version) requires every student to re-enrol, because old templates "
      "cannot be converted. We accept that cost because a leaked image database is permanent "

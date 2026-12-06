@@ -28,6 +28,7 @@ class Station:
                        if r["status"] == "present"}
         self.challenge = None          # active ChallengeSession for the person at the door
         self.front = None              # (decision, quality) of the latest near-straight frame
+        self.window = []               # freestyle mode: (decision, quality) of recent frames
         self.tex_scores = []
         self.last_seen = 0.0           # perf_counter time the last face was seen (live mode)
         self.last_reason = ""          # why the last final decision was made (shown on screen)
@@ -63,7 +64,7 @@ class Station:
         if main is not None:
             self.last_seen = t0
         elif t0 - self.last_seen > 1.0:          # the person left: start over for the next one
-            self.challenge, self.tex_scores = None, []
+            self.challenge, self.tex_scores, self.window = None, [], []
         elif self.challenge is not None:         # a blurred frame mid-turn: just a gap
             self.challenge.gap()
         for f in faces:
@@ -97,9 +98,7 @@ class Station:
             self.tex_scores.append(self.texture.score(frame, f))
         tex = float(np.mean(self.tex_scores[-15:])) if self.tex_scores else None
         if not uses_challenge:
-            if self.mode == "texture" and len(self.tex_scores) < 5:
-                return "CHECKING...", "Hold still"
-            return self._commit(d, tex, self._texture_ok(tex), f.quality), ""
+            return self._freestyle_step(f, d, tex), ""
         res = self.challenge.update(f, f.embedding)
         if res is None:
             return "LIVENESS CHECK", self.challenge.prompt
@@ -119,6 +118,27 @@ class Station:
             self._flag_once(d.student_id, d.score, tex, f"liveness challenge failed: {ch.reason}")
             return "SPOOF?", ""
         return self._commit(d, tex, self._texture_ok(tex), quality, note=ch.reason), ""
+
+    def _freestyle_step(self, f, d, tex):
+        """No instructions: the person just looks at the camera. After FREESTYLE_FRAMES
+        recognised frames the student is marked if at least FREESTYLE_VOTES of them are a
+        confident ACCEPT of the same student (one blurry or dark frame on a weak webcam
+        does not decide), and the texture check passes."""
+        self.window.append((d, f.quality))
+        if len(self.window) < config.FREESTYLE_FRAMES:
+            return "CHECKING..."
+        votes = {}
+        for dd, q in self.window:
+            if dd.status == ACCEPT:
+                votes.setdefault(dd.student_id, []).append((dd, q))
+        best_sid = max(votes, key=lambda s: len(votes[s]), default=None)
+        if best_sid is not None and len(votes[best_sid]) >= config.FREESTYLE_VOTES:
+            d_final, q_final = max(votes[best_sid], key=lambda v: v[0].score)
+        else:                                        # not confident: best frame -> REVIEW
+            d_final, q_final = max(self.window, key=lambda v: v[0].score)
+        self.window = []
+        return self._commit(d_final, tex, self._texture_ok(tex), q_final,
+                            note=f"freestyle, {config.FREESTYLE_FRAMES} frames")
 
     # ------------------------------------------------------------------ write
     def _commit(self, d, live, live_ok, quality, photo=False, note=""):

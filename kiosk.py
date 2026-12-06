@@ -68,7 +68,7 @@ def main():
         res = st.process_photo(img)
         for f, d, live, label in res:
             print(f"{label:<15} {who.get(d.student_id, '-'):<35} score={d.score:.3f} "
-                  f"liveness={live:.2f} quality={f.quality['problems']}")
+                  f"liveness={'-' if live is None else f'{live:.2f}'} quality={f.quality['problems']}")
         print(f"{len(res)} faces, {np.mean(st.timings) * 1000:.0f} ms per face")
         cv2.imshow("Result", draw(img, res, who))
         cv2.waitKey(0)

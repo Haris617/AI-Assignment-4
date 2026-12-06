@@ -3,10 +3,11 @@
 REAL DATA (what the report must use):
   python evaluation/eval_liveness.py --data data/own/liveness [--clips data/own/challenge]
 
-  data/own/liveness/<type>/<subject>.mp4 (or <subject>/ folder)   type: real, print, screen, video
+  data/own/liveness/<type>/<subject>[_<take>].mp4 (or <subject>/ folder)
+      type: real, print, screen, video; files may also be encrypted (.mp4.enc)
       -> texture SVM, subject-disjoint 5-fold CV, APCER per attack type, BPCER,
-         then the final model is trained on everything -> models/texture_liveness.joblib
-  data/own/challenge/<type>/<subject>_<SEQ>.mp4     e.g. real/ali_LRL.mp4, print/ali_LRL.mp4
+         then the final model is trained on everything -> config.TEXTURE_MODEL
+  data/own/challenge/<type>/<subject>[_<take>]_<SEQ>.mp4   e.g. real/ali_LRL.mp4, print/ali_LRL.mp4
       SEQ = the turn sequence that was asked (L/R). Runs the challenge offline
       on each clip and the fused ablation none / texture / challenge / both.
 
@@ -25,7 +26,7 @@ from sklearn.model_selection import GroupKFold
 from common import FIG, INK2, PFIG, SERIES, Embedder, plot_style, save_json
 import config
 from attendance.db import media_ext, media_stem, plain_name, raw_open
-from attendance.enrollment import warn_unencrypted
+from attendance.enrollment import read_image, video_frames, warn_unencrypted
 from attendance.liveness import (parallax_residual, run_challenge_offline, texture_features,
                                  train_texture_model)
 from attendance.vision import Face, crop, yaw_proxy
@@ -36,20 +37,18 @@ VID = {".mp4", ".avi", ".mov", ".mkv", ".webm", ".3gp"}
 IMGX = {".jpg", ".jpeg", ".png", ".bmp"}
 
 
-def frames_of(p, every=5, max_n=30):
-    with raw_open(p) as local:
-        if media_ext(p) in IMGX:
-            return [cv2.imread(str(local))]
-        cap, out, i = cv2.VideoCapture(str(local)), [], 0
-        while len(out) < max_n:
-            ok, f = cap.read()
-            if not ok:
-                break
-            if i % every == 0:
-                out.append(f)
-            i += 1
-        cap.release()
-    return out
+def frames_of(p, max_n=30):
+    """A photo, or max_n frames spread evenly over the WHOLE video (not just its start)."""
+    if media_ext(p) in IMGX:
+        img = read_image(p)
+        return [img] if img is not None else []
+    return video_frames(p, max_n)
+
+
+def subject_of(p):
+    """'01-134231-001_2.webm.enc' -> '01-134231-001': several takes of one person stay
+    together, so cross-validation is subject-disjoint."""
+    return media_stem(p).split("_")[0]
 
 
 # ============================================================ texture model ====
@@ -57,6 +56,9 @@ def cv_texture(X, y, types, groups, tag):
     """Subject-disjoint cross-validation -> out-of-fold P(real) for every sample."""
     oof = np.zeros(len(y))
     for tr, te in GroupKFold(n_splits=min(5, len(set(groups)))).split(X, y, groups):
+        if len(set(y[tr])) < 2:            # this fold's training part has only one class
+            oof[te] = 0.5                  # (too few subjects recorded both): undecided
+            continue
         clf = train_texture_model(X[tr], y[tr], out_path=None)
         oof[te] = clf.predict_proba(X[te])[:, 1]
     res = {"n_samples": int(len(y)), "n_bona_fide": int(y.sum()),
@@ -90,7 +92,7 @@ def load_texture_dataset(root, emb):
             continue
         for sdir in sorted(tdir.iterdir()):
             files = [sdir] if sdir.is_file() else sorted(sdir.iterdir())
-            subject = media_stem(sdir) if sdir.is_file() else sdir.name
+            subject = subject_of(sdir) if sdir.is_file() else sdir.name
             for p in files:
                 if media_ext(p) not in VID | IMGX:
                     continue
@@ -249,12 +251,23 @@ def main():
     tex, _ = cv_texture(X, y, t, g, "own_data")
     model = train_texture_model(X, y, config.TEXTURE_MODEL)
     out = {"texture": tex}
-    if a.clips:
-        rows = eval_clips(a.clips, emb, model)
+    b5 = tex["at_bpcer_5pct"]
+    print(f"texture model: {tex['n_samples']} face frames, {tex['n_subjects']} subjects | at the "
+          f"deployed threshold {config.TEXTURE_THRESHOLD}: BPCER {tex['at_0.5']['BPCER']:.1%}, APCER "
+          + ", ".join(f"{k} {v:.1%}" for k, v in tex["at_0.5"]["APCER"].items())
+          + f" | threshold for BPCER <= 5%: {tex['threshold_bpcer_5pct']:.2f} (APCER max "
+          f"{b5['APCER_max']:.1%})")
+    rows = eval_clips(a.clips, emb, model) if a.clips and Path(a.clips).is_dir() else []
+    if rows:
         out["clips"] = rows
         out["fusion_ablation"] = fusion_ablation(rows)
         out["note"] = ("texture scores on clips come from the final model; for a strictly "
                        "unbiased clip result record clips from subjects not in --data")
+        for k, r in out["fusion_ablation"].items():
+            print(f"  {k:<15} BPCER {r['BPCER']:.1%}  APCER " +
+                  ", ".join(f"{t} {v:.1%}" for t, v in r["APCER"].items()))
+    elif a.clips:
+        print("no challenge clips found - record them in notebook cell 3c (challenge/...)")
     save_json(out, "liveness_own.json", private=True)
 
 

@@ -181,7 +181,7 @@ class ChallengeSession:
         if self.use_clock and self.frontal is not None and \
                 time.time() - self.started > config.CHALLENGE_TIMEOUT_S:
             return self._finish(False, f"timeout: {self.idx} of {len(self.sequence)} turns done "
-                                       f"in {config.CHALLENGE_TIMEOUT_S:.0f} s")
+                                       f"in {config.CHALLENGE_TIMEOUT_S:g} s")
         yaw = yaw_proxy(face.landmarks)
         self.last_yaw = yaw
         # continuity: a real head moves smoothly; swapping photos makes landmarks jump to a
@@ -209,7 +209,11 @@ class ChallengeSession:
                 self.frontal, self.ref_emb = face.landmarks.copy(), embedding
                 self.started = time.time()
             return None
-        if self.ref_emb is not None and float(self.ref_emb @ embedding) < 0.25:
+        # Same person? Checked only when the face is near-straight (start and every return to
+        # the centre): a strongly turned face naturally looks less like the straight one,
+        # especially on a low-quality camera. A swapped-in face is caught at the next centre.
+        if self.ref_emb is not None and abs(yaw) < 1.5 * config.CHALLENGE_FRONTAL and \
+                float(self.ref_emb @ embedding) < 0.25:
             return self._finish(False, "different face during challenge")
         if self.need_center:
             if abs(yaw) < config.CHALLENGE_FRONTAL:

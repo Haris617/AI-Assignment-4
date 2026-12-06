@@ -6,6 +6,7 @@ Features: sessions list, roster per session, manual correction, review queue
 student list with delete-on-request, access log.
 """
 import secrets
+import time
 from functools import wraps
 
 from flask import (Flask, Response, abort, redirect, render_template_string, request, session,
@@ -61,6 +62,7 @@ def login():
             db.log("teacher", "login", request.remote_addr)
             return redirect(url_for("home"))
         db.log("anonymous", "login_failed", request.remote_addr)
+        time.sleep(1.0)                    # slows down password guessing
         err = "Wrong password" if h else "No password set - run: python manage.py set-password"
     return render_template_string(
         "<form method=post style='max-width:320px;margin:80px auto;font-family:sans-serif'>"
@@ -93,7 +95,7 @@ def session_view(sid):
     <div class=card><h2>Needs manual confirmation ({{reviews|length}})</h2>
     <table><tr><th>Time</th><th>Candidate</th><th>Match score</th><th>Liveness</th><th>Reason</th><th></th></tr>
     {% for r in reviews %}<tr><td>{{r.created_at[11:]}}</td><td>{{r.roll_no or '-'}} {{r.name or ''}}</td>
-    <td>{{'%.3f'|format(r.score or 0)}}</td><td>{{'%.2f'|format(r.liveness or 0)}}</td><td>{{r.reason}}</td>
+    <td>{{'%.3f'|format(r.score or 0)}}</td><td>{{'%.2f'|format(r.liveness) if r.liveness is not none else '-'}}</td><td>{{r.reason}}</td>
     <td><form method=post action="{{url_for('resolve', sid=sid, rid=r.id)}}">
     <button name=act value=confirm {{'disabled' if not r.candidate_id}}>Confirm present</button>
     <button name=act value=reject>Reject</button></form></td></tr>{% endfor %}</table></div>

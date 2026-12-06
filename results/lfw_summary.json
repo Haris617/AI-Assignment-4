@@ -909,8 +909,8 @@
     "faces_per_frame": 16,
     "frame_size": "800x800",
     "detection_recall": 1.0,
-    "time_per_frame_ms": 434.9447499989765,
-    "time_per_face_ms": 27.18404687493603
+    "time_per_frame_ms": 379.17076999437995,
+    "time_per_face_ms": 23.698173124648747
   },
   "latency": {
     "hardware": {
@@ -920,11 +920,11 @@
       "os": "Windows-11-10.0.26300-SP0"
     },
     "median_ms": {
-      "detect_640x480": 18.244399994728155,
-      "align_embed": 18.973949991050176,
-      "match_gallery": 0.9711500024423003,
-      "texture_liveness": 8.133800001814961,
-      "total_per_frame": 46.32329999003559
+      "detect_640x480": 15.38944999629166,
+      "align_embed": 15.37224999628961,
+      "match_gallery": 0.25064998771995306,
+      "texture_liveness": 8.191650005755946,
+      "total_per_frame": 39.20399998605717
     },
     "footprint_MB": {
       "yunet": 0.232589,
@@ -976,5 +976,5 @@
     "MIN_MARGIN": 0.06,
     "strategy": "hybrid"
   },
-  "runtime_s": 491.3799259662628
+  "runtime_s": 300.9538278579712
 }

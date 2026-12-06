@@ -34,6 +34,7 @@ class Gallery:
     def __init__(self, strategy=config.MATCH_STRATEGY):
         self.strategy = strategy
         self.ids, self.templates, self.centroids = [], [], None
+        self._padded, self._valid, self._counts = None, None, None
 
     def load(self, items):
         """items: iterable of (student_id, ndarray[K,128])."""
@@ -46,6 +47,15 @@ class Gallery:
         if self.templates:
             C = np.stack([t.mean(0) for t in self.templates])
             self.centroids = C / (np.linalg.norm(C, axis=1, keepdims=True) + 1e-9)
+            # all templates in one padded block [students, K_max, 128], so one matrix
+            # product scores the whole class (no Python loop per student)
+            k = max(len(t) for t in self.templates)
+            self._padded = np.zeros((len(self.templates), k, self.templates[0].shape[1]), np.float32)
+            self._valid = np.zeros((len(self.templates), k), bool)
+            for i, t in enumerate(self.templates):
+                self._padded[i, :len(t)] = t
+                self._valid[i, :len(t)] = True
+            self._counts = self._valid.sum(1)
         return self
 
     def __len__(self):
@@ -58,11 +68,11 @@ class Gallery:
         cen = self.centroids @ p
         if self.strategy == "centroid":
             return cen
-        per = [np.sort(T @ p)[::-1] for T in self.templates]
-        mx = np.array([s[0] for s in per])
+        sims = np.where(self._valid, self._padded @ p, -np.inf)       # [students, K_max]
         if self.strategy == "max":
-            return mx
-        top2 = np.array([s[:2].mean() for s in per])
+            return sims.max(1)
+        top = -np.sort(-sims, axis=1)[:, :2]                          # best two per student
+        top2 = np.where(self._counts >= 2, top.mean(1), top[:, 0])     # one template: just it
         return 0.5 * cen + 0.5 * top2
 
     def decide(self, p, quality_ok=True, t_accept=config.T_ACCEPT,

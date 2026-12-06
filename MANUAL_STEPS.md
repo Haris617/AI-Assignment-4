@@ -132,12 +132,15 @@ so the system learns that camera.
 
 ### 6b. Record in the notebook (cell **3c**)
 In cell 3c set `ROLL` to the member's roll number and `KIND` to one of the values below, then run it,
-click **Start recording**, and do what the line above the camera says. **Run the cell 8 times per member:**
+click **Start recording**, and do what the line above the camera says. **Run the cell 8 times per member**
+(at least once per `KIND`; running a `KIND` again adds an extra take, nothing is overwritten, and more
+`liveness/real` takes make the texture model more reliable on a low-quality webcam).
+When holding a photo or phone, **keep your own face out of the picture**: the real face behind it would be learnt as an attack.
 
 | `KIND` | What is in front of the webcam |
 |---|---|
 | `liveness/real` | The real person, moving naturally |
-| `liveness/print` | The printed photo, held by hand. Move it a bit, flat and slightly bent |
+| `liveness/print` | The printed photo, held by hand. Move it a bit; flat in one take, **strongly bent** (curved) in another |
 | `liveness/screen` | The photo on the phone screen, full brightness |
 | `liveness/video` | The head-turn video from 6a, playing on the phone |
 | `challenge/real` | The real person turns **Left → centre → Right → centre → Left → centre** (their own left) |
@@ -180,7 +183,8 @@ The clips are saved straight into the private folder, already encrypted and with
 Run cells **1**, **1b** and **2**, then in order:
 
 1. **Cell 4a**: enrolls everyone from the `enroll/` videos. It prints a line per person; each should say `OK`.
-   If one says `TOO FEW GOOD IMAGES`, record that person's enrollment video again with better light.
+   If one says `NOT ENROLLED` or `ENROLLED with only N templates`, record that person's enrollment video again
+   with better light (and a slow, full head movement), upload, run 3d, then 4a again.
 2. **Section 5, first cell**: liveness training and spoof tables (a few minutes).
 3. **Section 5, second cell**: recognition results on your test sessions (a few minutes).
 4. **Section 5, third cell**: the threshold check. If it prints `OK`, go on.
@@ -200,7 +204,7 @@ Run cells **1**, **1b** and **2**, then in order:
 
 1. **Enroll your group members live** (optional, if they weren't in Step 4): cell **4b**.
    Set `ROLL` and `NAME`, run it, and click **Capture** for each of the 12 poses shown.
-2. **Cell 7a**: set `COURSE` (e.g. `CSC-325`) and run it once.
+2. **Cell 7a**: set `COURSE` (e.g. `CSC-325`) and run it once (and again after enrolling someone new).
 3. **Cell 7b**: the **live camera**. Run it once and leave it running; people come in front of the camera one after another.
    - Allow the camera when the browser asks. A box with the name appears on each face.
    - Above the video comes the instruction: *Look straight at the camera*, then a random *Turn your head to YOUR LEFT / RIGHT*, three times. Return to the centre after each turn. Turn **smoothly, not in one jerk**.
@@ -219,7 +223,7 @@ Run cells **1**, **1b** and **2**, then in order:
      - `texture check failed: P(real) 0.31`: the texture model was trained on too little data. Record more `liveness/real` clips (several people, the same webcam) and rerun the first cell of section 5.
      - After any change to `config.py`: Restart session, then cells 1, 1b, 2, 7a.
    - Stuck on "Look straight at the camera"? The meter shows `now` vs `need within +/-0.10`. Put the webcam straight in front of you at eye height.
-4. **Class photo** cell: upload a group photo; every face gets a box and a result.
+4. **Cell 7c** (class photo): upload a group photo; every face gets a box and a result.
 5. **Cell 8**: prints a link. Open it and log in with your Step 1 password. This is the admin website:
    - sessions and roster
    - "Needs manual confirmation" queue
@@ -263,10 +267,10 @@ Record the screen with **Win + G** (Xbox Game Bar) or OBS Studio while you use t
 |---|---|
 | 0:00–1:00 | Who you are, the problem, and that it runs in Google Colab |
 | 1:00–2:00 | Enroll one member live (cell 4b) |
-| 2:00–3:30 | Cell 7b live camera: a real person does the head turns → PRESENT; stays in view → ALREADY MARKED |
+| 2:00–3:30 | Cell 7b live camera: a real person does the head turns → PRESENT; does them again → ALREADY MARKED |
 | 3:30–4:00 | Same live view, a non-enrolled person steps in → UNKNOWN |
 | 4:00–6:00 | **Live spoofing**, same live view: printed photo → SPOOF?; phone photo → SPOOF?; replayed video → SPOOF? |
-| 6:00–6:30 | Class photo cell: many faces at once |
+| 6:00–6:30 | Cell 7c (class photo): many faces at once |
 | 6:30–8:00 | Admin website (cell 8): confirm a review case, correct a record, export CSV, delete a student, access log |
 | 8:00–9:30 | Results in the report: EER, ROC/DET figure, APCER/BPCER table, threshold choice, recommendation |
 

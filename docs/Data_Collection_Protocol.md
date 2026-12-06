@@ -35,12 +35,15 @@ AI Assignment 4 - PRIVATE/data/own/
   enroll/<roll_no>.mp4              10-15 s video per student -> 12 frames are used
   test/<condition>/<person>.mp4     5-10 s video -> 8 frames; condition = classroom | corridor | low_light | mask
                                     person = roll_no of an enrolled student, or unknown_01 ... unknown_10
-  liveness/real/<subject>.mp4       bona fide: the real person in front of the camera
-  liveness/print/<subject>.mp4      printed colour photo (flat and slightly bent)
-  liveness/screen/<subject>.mp4     photo shown on a phone screen
-  liveness/video/<subject>.mp4      video of the person replayed on a phone
-  challenge/<type>/<subject>_LRL.mp4   head-turn challenge clip (Left, Right, Left); type = real | print | screen | video
+  liveness/real/<subject>[_<take>].mp4    bona fide: the real person in front of the camera
+  liveness/print/<subject>[_<take>].mp4   printed colour photo (flat, and strongly bent)
+  liveness/screen/<subject>[_<take>].mp4  photo shown on a phone screen
+  liveness/video/<subject>[_<take>].mp4   video of the person replayed on a phone
+  challenge/<type>/<subject>[_<take>]_LRL.mp4   head-turn clip (Left, Right, Left); type = real | print | screen | video
 ```
+
+`<take>` is optional (notebook cell 3c adds a timestamp so takes never overwrite each other);
+all takes of one subject are kept together in the subject-disjoint cross-validation.
 
 Any of .mp4 / .mov / .webm works (encrypted they end in `.enc`, e.g. `01-134231-001.mp4.enc`).
 A folder `<roll_no>/` full of photos also works instead of one video.
@@ -60,7 +63,7 @@ Each test video should show one person. Crowded frames are tested with a class p
 * **Low light**: classroom lights off with window light only, or the back row at evening.
 * **Occlusion**: surgical mask, glasses / sunglasses, cap.
 * **Spoofs (only on your own group's enrolled test accounts)**:
-  * print: take a clear photo of the subject, print in colour on A4, hold it 30-60 cm from the camera, flat and slightly bent, under both lights
+  * print: take a clear photo of the subject, print in colour on A4, hold it 30-60 cm from the camera, flat and strongly bent (curved), under both lights
   * screen: show the photo on a phone at full brightness
   * video replay: record the subject turning their head, replay it on a phone in front of the camera
   * for `challenge/`: record the real person doing the instructed sequence (LRL),

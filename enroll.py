@@ -56,7 +56,12 @@ def capture(engine, n_per_pose=2, cam=0):
 
 def enroll_one(db, engine, roll, name, images, keep_raw=False):
     E, rep = select_templates(engine, images)
-    status = "OK" if len(E) >= config.ENROLL_MIN_IMAGES else "TOO FEW GOOD IMAGES"
+    if len(E) < 3:
+        status = "NOT ENROLLED: fewer than 3 usable images - record again in better light"
+    elif len(E) < config.ENROLL_MIN_IMAGES:
+        status = f"ENROLLED with only {len(E)} templates (aim for {config.ENROLL_MIN_IMAGES}+)"
+    else:
+        status = f"OK ({len(E)} templates)"
     print(f"{roll:>16}  {name:<24} {rep}  -> {status}")
     if len(E) < 3:
         return False

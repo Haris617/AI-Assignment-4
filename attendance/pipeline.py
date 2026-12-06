@@ -13,7 +13,7 @@ import numpy as np
 import config
 from attendance.liveness import ChallengeSession, TextureLiveness
 from attendance.matcher import ACCEPT, REVIEW, UNKNOWN, Gallery, explain
-from attendance.vision import FaceEngine
+from attendance.vision import FaceEngine, yaw_proxy
 
 
 class Station:
@@ -27,7 +27,7 @@ class Station:
         self.marked = {r["student_id"] for r in db.roster(self.session_id)
                        if r["status"] == "present"}
         self.challenge = None          # active ChallengeSession for the person at the door
-        self.challenge_sid = None
+        self.front = None              # (decision, quality) of the latest near-straight frame
         self.tex_scores = []
         self.last_seen = 0.0           # perf_counter time the last face was seen (live mode)
         self.last_reason = ""          # why the last final decision was made (shown on screen)
@@ -47,7 +47,8 @@ class Station:
         out = []
         for f in faces:
             d = self.gallery.decide(f.embedding, f.quality["ok"])
-            live = self.texture.score(frame, f) if self.mode != "none" else 1.0
+            # None = no texture check in this mode (shown as "-", never as a fake 1.00)
+            live = self.texture.score(frame, f) if self.mode in ("texture", "both") else None
             label = self._commit(d, live, self._texture_ok(live), f.quality, photo=True)
             out.append((f, d, live, label))
         self.timings.append((time.perf_counter() - t0) / max(1, len(faces)))
@@ -67,13 +68,14 @@ class Station:
             self.challenge.gap()
         for f in faces:
             d = self.gallery.decide(f.embedding, f.quality["ok"])
-            if d.status == UNKNOWN:
-                label = "UNKNOWN"
-            elif f is main:
+            if f is main and (d.status != UNKNOWN or self.challenge is not None):
                 # Liveness runs for EVERY recognised person at the camera, also one who is
                 # already marked present: otherwise a photo of them would be shown as
-                # "ALREADY MARKED" without any check.
+                # "ALREADY MARKED" without any check. A running challenge keeps going even
+                # if a strongly turned face scores UNKNOWN for a moment.
                 label, prompt = self._live_step(frame, f, d)
+            elif d.status == UNKNOWN:
+                label = "UNKNOWN"
             else:
                 label = "WAITING"          # one person at a time; others are checked in turn
             out.append((f, d, None, label))
@@ -81,24 +83,42 @@ class Station:
         return out, prompt
 
     def _live_step(self, frame, f, d):
+        uses_challenge = self.mode in ("challenge", "both")
+        if uses_challenge and self.challenge is None:
+            # One challenge per person at the camera. It is NOT restarted when the best match
+            # flickers between look-alikes during a turn.
+            self.challenge, self.tex_scores, self.front = ChallengeSession(), [], None
+        if uses_challenge and abs(yaw_proxy(f.landmarks)) < 1.5 * config.CHALLENGE_FRONTAL:
+            # The challenge ends at the peak of the last turn, where the face is strongly
+            # turned (lower score, "side angle" quality). Identity is therefore decided on
+            # the latest near-straight frame of the same challenge.
+            self.front = (d, f.quality)
         if self.mode in ("texture", "both"):
             self.tex_scores.append(self.texture.score(frame, f))
-        tex = float(np.mean(self.tex_scores[-15:])) if self.tex_scores else 1.0
-        if self.mode in ("none", "texture"):
+        tex = float(np.mean(self.tex_scores[-15:])) if self.tex_scores else None
+        if not uses_challenge:
             if self.mode == "texture" and len(self.tex_scores) < 5:
                 return "CHECKING...", "Hold still"
             return self._commit(d, tex, self._texture_ok(tex), f.quality), ""
-        if self.challenge is None or self.challenge_sid != d.student_id:
-            self.challenge, self.challenge_sid, self.tex_scores = ChallengeSession(), d.student_id, []
         res = self.challenge.update(f, f.embedding)
         if res is None:
             return "LIVENESS CHECK", self.challenge.prompt
         ch, self.challenge = self.challenge, None
+        if not res and ch.reason.startswith("different face"):
+            # The next person stepped in: start their own challenge instead of flagging them.
+            # Just as safe - a photo swapped in must still pass a whole challenge by itself.
+            self.challenge, self.tex_scores, self.front = ChallengeSession(), [], (d, f.quality)
+            self.challenge.update(f, f.embedding)
+            return "LIVENESS CHECK", self.challenge.prompt
+        if self.front is not None:
+            d, quality = self.front
+        else:
+            quality = f.quality
         if not res:
             self.last_reason = f"head-turn check failed: {ch.reason}"
             self._flag_once(d.student_id, d.score, tex, f"liveness challenge failed: {ch.reason}")
             return "SPOOF?", ""
-        return self._commit(d, tex, self._texture_ok(tex), f.quality, note=ch.reason), ""
+        return self._commit(d, tex, self._texture_ok(tex), quality, note=ch.reason), ""
 
     # ------------------------------------------------------------------ write
     def _commit(self, d, live, live_ok, quality, photo=False, note=""):

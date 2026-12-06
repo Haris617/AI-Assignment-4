@@ -202,8 +202,16 @@ def main():
             cases.append({"condition": c, "kind": kind, "score": d.score,
                           "problems": i["quality"]["problems"]})
     out["error_cases"] = cases
+    # montage: every false accept first (the costly errors), then a mix of conditions
+    accepts = [w for w in wrong if w[2].status == "ACCEPT"]
+    by_cond = {}
+    for w in wrong:
+        if w[2].status != "ACCEPT":
+            by_cond.setdefault(w[0], []).append(w)
+    mixed = [lst[k] for k in range(max(map(len, by_cond.values()), default=0))
+             for lst in by_cond.values() if k < len(lst)]
     tiles = []
-    for c, person, d, p in wrong[:12]:
+    for c, person, d, p in (accepts + mixed)[:12]:
         im = p.copy()
         cv2.rectangle(im, (0, 0), (180, 34), (255, 255, 255), -1)
         cv2.putText(im, f"{c}: {d.status}", (4, 14), cv2.FONT_HERSHEY_SIMPLEX, .42, (0, 0, 180), 1)
@@ -215,6 +223,8 @@ def main():
             tiles.append(np.full_like(tiles[0], 255))
         cv2.imwrite(str(PFIG / "own_error_cases.jpg"),
                     np.vstack([np.hstack(tiles[k:k + 4]) for k in range(0, len(tiles), 4)]))
+    else:                                       # no errors: never show an old run's montage
+        (PFIG / "own_error_cases.jpg").unlink(missing_ok=True)
     out["n_error_cases"] = len(wrong)
     save_json(out, "own_summary.json", private=True)
 

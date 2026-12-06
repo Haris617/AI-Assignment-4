@@ -96,7 +96,7 @@ TABNO = [0]
 
 
 def pct(x, d=1):
-    return "n/a" if x is None else f"{100 * x:.{d}f}%"
+    return "n/a" if x is None or x != x else f"{100 * x:.{d}f}%"      # x != x: NaN
 
 
 def H(text, level=1):
@@ -327,7 +327,7 @@ T(["Attack", "Likelihood", "Impact", "Risk", "Mitigation in our system", "Residu
     ["Photo on a phone / laptop screen", "3", "2", "6", "Texture check (moire, glare, colour gamut); parallax test", "Low-medium"],
     ["Replay of a video of the student", "2", "2", "4", "Random 3-step turn order (a blind replay passes with p = 1/8); texture check on the screen", "Medium"],
     ["Bent printed photo (curved so the eyes recede)", "2", "2", "4", "Texture check only: our simulation shows a print bent by 10 mm or more and turned 35-55 degrees can fake the nose parallax", "Medium"],
-    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Motion-continuity test: face shape may not jump between frames", "Low"],
+    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Motion-continuity test: face shape may not jump between frames; texture check on the prints", "Low-medium (hiding the face between swaps restarts the continuity test)"],
     ["3-D mask / deepfake injection", "1", "3", "3", "Out of scope for laptop hardware; teacher review and spot checks", "Medium (accepted)"],
     ["Look-alike / twin", "1", "2", "2", "Margin rule: ambiguous matches go to review", "Low"],
     ["Enrollment fraud (someone enrols in another's name)", "1", "3", "3", "Enrollment only in front of the teacher with student ID card; consent form signed", "Low"],
@@ -457,7 +457,10 @@ P(f"Challenge-response with 3-D parallax. The kiosk asks for {config.CHALLENGE_S
   "catches attackers who swap between photos of different poses: the face shape may not jump to a "
   "new pose and stay there. A jump that lasts one frame (a landmark glitch) is ignored, and a frame "
   "without a face restarts the test, because the first webcam tests showed that an all-or-nothing rule "
-  "rejected real students. A replayed video can only "
+  "rejected real students. The person's identity is checked against the first straight look "
+  "only when the face is near-straight again (a strongly turned face naturally scores lower), "
+  "and the attendance decision is taken from the latest straight frame, not from the turned "
+  "frame that completes the challenge. A replayed video can only "
   f"pass if it happens to contain the requested random order (p = 1/{2 ** config.CHALLENGE_STEPS}).")
 P("Colour-texture analysis. Recaptured faces lose fine skin texture and gain print halftone, "
   "screen moire, glare and a compressed colour gamut. We extract rotation-invariant uniform "
@@ -514,7 +517,7 @@ if LFW:
     hw = LFW["latency"]["hardware"]
     P(f"Hardware: {hw['cpu']}, no GPU, {hw['os']}, Python {hw['python']}, OpenCV "
       f"{hw['opencv']}. All numbers are reproducible with the commands in the README.")
-H("6.1 Verification: FAR, FRR, EER (LFW)", 2)
+H("6.1 Verification: FAR, FRR, EER" + (" (LFW and own data)" if OWN else " (LFW)"), 2)
 if LFW:
     v = LFW["verification"]
     P(f"On the 6,000 LFW pairs the EER is {pct(v['EER'], 2)} (95% bootstrap CI "
@@ -537,7 +540,7 @@ if OWN:
       f"{config.T_REVIEW} FAR is {pct(op['T_REVIEW']['FAR'], 2)} and FRR {pct(op['T_REVIEW']['FRR'], 2)}. "
       f"The FAR = 0.1% point on our data is {op['FAR=0.1%']['threshold']:.3f}.")
     F(PFIG / "own_roc_det.png", "ROC and DET curves on our own class data.", 12)
-H("6.2 Open-set identification (LFW protocol)", 2)
+H("6.2 Open-set identification" + (" (LFW protocol and own data)" if OWN else " (LFW protocol)"), 2)
 if LFW:
     s = LFW["identification"]["at_config_thresholds"]
     P(f"With the chosen thresholds, {pct(s['recall'])} of enrolled probes are auto-marked correctly "
@@ -768,7 +771,12 @@ if OWN:
         else:
             s += " No frame was auto-accepted as the wrong student or as a stranger."
         P(s)
-    F(PFIG / "own_error_cases.jpg", "Failure cases on our own data (up to 12).", 14)
+        if (PFIG / "own_error_cases.jpg").exists():
+            F(PFIG / "own_error_cases.jpg", "Failure cases on our own data (up to 12).", 14)
+    else:
+        P(f"On our own data every one of the {OWN['n_probes']} test frames was handled correctly "
+          f"(no wrong student, no stranger accepted, no genuine student missed), so there is no "
+          f"own-data failure to show; the LFW cases above show where the model breaks.")
 
 # ======================================================== 7. operating point ====
 H("7. Recommended configuration and operating threshold")

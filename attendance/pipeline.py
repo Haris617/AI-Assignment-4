@@ -34,12 +34,13 @@ class Station:
         self.last_reason = ""          # why the last final decision was made (shown on screen)
         self.cooldown = {}             # student_id -> time; avoids repeated flags
         self.timings = []
-        if self.mode in ("texture", "both") and not self.texture.ready:
+        if self.mode in ("texture", "both", "adaptive") and not self.texture.ready:
             print(f"WARNING: texture liveness model not trained yet ({config.TEXTURE_MODEL}). "
                   "Texture check returns 0.5 = undecided. Run evaluation/eval_liveness.py first.")
 
     def _texture_ok(self, score):
-        return self.mode in ("none", "challenge") or score >= config.TEXTURE_THRESHOLD
+        # threshold stored with the trained model (chosen from its data), else config
+        return self.mode in ("none", "challenge") or score >= self.texture.threshold
 
     # ------------------------------------------------------------- photo mode
     def process_photo(self, frame):
@@ -49,7 +50,8 @@ class Station:
         for f in faces:
             d = self.gallery.decide(f.embedding, f.quality["ok"])
             # None = no texture check in this mode (shown as "-", never as a fake 1.00)
-            live = self.texture.score(frame, f) if self.mode in ("texture", "both") else None
+            live = (self.texture.score(frame, f) if self.mode in ("texture", "both", "adaptive")
+                    else None)
             label = self._commit(d, live, self._texture_ok(live), f.quality, photo=True)
             out.append((f, d, live, label))
         self.timings.append((time.perf_counter() - t0) / max(1, len(faces)))
@@ -84,29 +86,36 @@ class Station:
         return out, prompt
 
     def _live_step(self, frame, f, d):
-        uses_challenge = self.mode in ("challenge", "both")
-        if uses_challenge and self.challenge is None:
+        """Liveness for the person at the camera.
+        none / texture : freestyle - decided from a few frames, no instructions
+        adaptive       : freestyle; only if the texture check is doubtful, this person is
+                         asked for the head-turn challenge (step-up) instead of being rejected
+        challenge/both : the head-turn challenge for everyone (both = AND texture)"""
+        if self.mode in ("challenge", "both") and self.challenge is None:
             # One challenge per person at the camera. It is NOT restarted when the best match
             # flickers between look-alikes during a turn.
             self.challenge, self.tex_scores, self.front = ChallengeSession(), [], None
-        if uses_challenge and abs(yaw_proxy(f.landmarks)) < 1.5 * config.CHALLENGE_FRONTAL:
+        if self.challenge is not None and abs(yaw_proxy(f.landmarks)) < 1.5 * config.CHALLENGE_FRONTAL:
             # The challenge ends at the peak of the last turn, where the face is strongly
             # turned (lower score, "side angle" quality). Identity is therefore decided on
             # the latest near-straight frame of the same challenge.
             self.front = (d, f.quality)
-        if self.mode in ("texture", "both"):
+        if self.mode in ("texture", "both", "adaptive"):
             self.tex_scores.append(self.texture.score(frame, f))
         tex = float(np.mean(self.tex_scores[-15:])) if self.tex_scores else None
-        if not uses_challenge:
-            return self._freestyle_step(f, d, tex), ""
+        if self.challenge is None:
+            return self._freestyle_step(f, d, tex)
         res = self.challenge.update(f, f.embedding)
         if res is None:
             return "LIVENESS CHECK", self.challenge.prompt
         ch, self.challenge = self.challenge, None
         if not res and ch.reason.startswith("different face"):
-            # The next person stepped in: start their own challenge instead of flagging them.
-            # Just as safe - a photo swapped in must still pass a whole challenge by itself.
-            self.challenge, self.tex_scores, self.front = ChallengeSession(), [], (d, f.quality)
+            # The next person stepped in: start over for them instead of flagging them.
+            # Just as safe - a photo swapped in must still pass the checks by itself.
+            self.tex_scores, self.window = [], []
+            if self.mode == "adaptive":
+                return "CHECKING...", ""
+            self.challenge, self.front = ChallengeSession(), (d, f.quality)
             self.challenge.update(f, f.embedding)
             return "LIVENESS CHECK", self.challenge.prompt
         if self.front is not None:
@@ -117,16 +126,19 @@ class Station:
             self.last_reason = f"head-turn check failed: {ch.reason}"
             self._flag_once(d.student_id, d.score, tex, f"liveness challenge failed: {ch.reason}")
             return "SPOOF?", ""
+        if self.mode == "adaptive":           # the stronger check settled the texture doubt
+            return self._commit(d, tex, True, quality,
+                                note=f"step-up head-turn check {ch.reason}"), ""
         return self._commit(d, tex, self._texture_ok(tex), quality, note=ch.reason), ""
 
     def _freestyle_step(self, f, d, tex):
         """No instructions: the person just looks at the camera. After FREESTYLE_FRAMES
         recognised frames the student is marked if at least FREESTYLE_VOTES of them are a
         confident ACCEPT of the same student (one blurry or dark frame on a weak webcam
-        does not decide), and the texture check passes."""
+        does not decide), and the texture check passes. Returns (label, prompt)."""
         self.window.append((d, f.quality))
         if len(self.window) < config.FREESTYLE_FRAMES:
-            return "CHECKING..."
+            return "CHECKING...", ""
         votes = {}
         for dd, q in self.window:
             if dd.status == ACCEPT:
@@ -137,8 +149,14 @@ class Station:
         else:                                        # not confident: best frame -> REVIEW
             d_final, q_final = max(self.window, key=lambda v: v[0].score)
         self.window = []
+        if self.mode == "adaptive" and d_final.status != UNKNOWN and not self._texture_ok(tex):
+            # step-up: a photo or screen cannot do the head turns; a real person can
+            self.challenge, self.front = ChallengeSession(), (d_final, q_final)
+            self.last_reason = (f"texture check unsure (P(real) {tex:.2f} < "
+                                f"{self.texture.threshold:.2f}) - head turns requested")
+            return "LIVENESS CHECK", self.challenge.prompt
         return self._commit(d_final, tex, self._texture_ok(tex), q_final,
-                            note=f"freestyle, {config.FREESTYLE_FRAMES} frames")
+                            note=f"freestyle, {config.FREESTYLE_FRAMES} frames"), ""
 
     # ------------------------------------------------------------------ write
     def _commit(self, d, live, live_ok, quality, photo=False, note=""):
@@ -156,7 +174,7 @@ class Station:
             return "REVIEW"
         if not live_ok:
             self.last_reason = (f"texture check failed: P(real) {live:.2f} < "
-                                f"{config.TEXTURE_THRESHOLD:.2f}")
+                                f"{self.texture.threshold:.2f}")
             self._flag_once(d.student_id, d.score, live, f"texture liveness low ({live:.2f})")
             return "SPOOF?"
         if d.status == ACCEPT:

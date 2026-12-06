@@ -35,10 +35,11 @@ LFW = load("lfw_summary.json")
 SYN = load("liveness_simulation.json")
 OWN = load("own_summary.json", private=True)
 LIV = load("liveness_own.json", private=True)
+PUB = load("liveness_public.json")            # texture check on public spoof samples
 
 ATTACKS = ("print", "screen", "video")
 FUSION_KEY = {"both": "both (AND)", "texture": "texture only", "challenge": "challenge only",
-              "none": "none"}[config.LIVENESS_MODE]
+              "none": "none", "adaptive": "adaptive (step-up)"}[config.LIVENESS_MODE]
 
 
 def final_liveness():
@@ -48,7 +49,10 @@ def final_liveness():
     fa = LIV.get("fusion_ablation", {})
     if FUSION_KEY in fa:
         return FUSION_KEY, fa[FUSION_KEY]
-    return f"texture only at {config.TEXTURE_THRESHOLD}", LIV["texture"]["at_0.5"]
+    if "texture" in LIV:                         # no challenge clips: texture alone, per recording
+        v = LIV["texture"]["per_video"]
+        return f"texture at {v['stepup_threshold']:.2f}", v["at_stepup"]
+    return None
 
 
 def fairness_gaps():
@@ -225,8 +229,8 @@ if LFW:
     lat = LFW["latency"]["median_ms"]
     P(f"We built a face-recognition attendance system that detects every face in a camera frame or "
       f"class photo, recognises enrolled students with an open-set matcher (unknown people are "
-      f"rejected, not forced onto the nearest student), checks liveness (a passive texture check "
-      f"by default, plus an optional head-turn challenge for a strict mode), and stores only "
+      f"rejected, not forced onto the nearest student), checks liveness adaptively (a passive "
+      f"texture check, and a head-turn challenge only when that check is doubtful), and stores only "
       f"encrypted face templates. On the public LFW benchmark the "
       f"embedding model reaches an equal error rate of {pct(v['EER'], 2)} "
       f"(10-fold accuracy {pct(v['accuracy_10fold_mean'], 2)}). In an open-set test with 40 enrolled "
@@ -253,6 +257,14 @@ if OWN:
         s += (f" The largest subgroup gap is by {attr}: {pct(hi[1])} ({hi[0]}, {hi[2]} people) vs "
               f"{pct(lo[1])} ({lo[0]}, {lo[2]} people) of genuine probes below T_accept.")
     P(s)
+if PUB:
+    pv = PUB["texture"]["per_video"]
+    P(f"Liveness: on public spoof samples the passive texture check alone is weak (per recording, "
+      f"at the threshold that sends {pct(pv['at_stepup']['BPCER'])} of real people to a head-turn "
+      f"check, " + ", ".join(f"{pct(v)} of {k} attacks" for k, v in pv["at_stepup"]["APCER"].items())
+      + " still pass), so our default is adaptive: students simply look at the camera, and only "
+        "when the texture check is doubtful are they asked to turn their head, which a photo or "
+        "screen cannot do (Sections 5.2, 6.4).")
 dec, why = decision()
 P(f"Recommendation (Section 9): {dec}"
   + (" until the own-data results are in" if not OWN else "")
@@ -291,7 +303,7 @@ T(["Error", "Who is hurt", "Cost", "Design response"], [
      "of being marked absent unfairly", "Review zone + manual confirmation + appeals; never "
      "auto-mark absent from a single failed attempt"],
     ["Spoof accepted", "Institution", "High (same as false accept, but deliberate)",
-     "Texture check on every mark; head-turn challenge as an optional strict mode"],
+     "Texture check on every mark; head-turn challenge whenever texture is doubtful"],
     ["Bona fide rejected as spoof", "The student", "Medium", "Retry, then teacher confirmation"],
     ["Data breach", "All students", "Very high: biometrics cannot be changed like a password",
      "Embeddings only, encryption, key separation, retention, minimal data"],
@@ -324,11 +336,11 @@ P("Attacker: a student who wants a friend marked present, or an outsider after t
   "database. Assets: attendance integrity and the students' face templates. Ratings are "
   "1 (low) to 3 (high); risk = likelihood x impact.")
 T(["Attack", "Likelihood", "Impact", "Risk", "Mitigation in our system", "Residual risk"], [
-    ["Printed photo of an absent student", "3", "2", "6", "Texture check (print artefacts); strict mode adds the head-turn challenge with nose-parallax test (a flat photo has none)", "Low (strict) / low-medium (freestyle)"],
-    ["Photo on a phone / laptop screen", "3", "2", "6", "Texture check (moire, glare, colour gamut); strict mode adds the parallax test", "Low-medium"],
-    ["Replay of a video of the student", "2", "2", "4", "Texture check on the screen; strict mode adds a random 3-step turn order (a blind replay passes with p = 1/8)", "Medium"],
+    ["Printed photo of an absent student", "3", "2", "6", "Texture check; when it is doubtful, the head-turn challenge with nose-parallax test (a flat photo cannot turn); prints that look real enough pass without it", "Low-medium"],
+    ["Photo on a phone / laptop screen", "3", "2", "6", "Texture check (moire, glare, colour gamut); when doubtful, the head-turn challenge", "Low-medium"],
+    ["Replay of a video of the student", "2", "2", "4", "Texture check; when doubtful, a random 3-step turn order (a blind replay passes with p = 1/8)", "Medium"],
     ["Bent printed photo (curved so the eyes recede)", "2", "2", "4", "Texture check only: our simulation shows a print bent by 10 mm or more and turned 35-55 degrees can fake the nose parallax", "Medium"],
-    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Texture check on the prints; in strict mode also the motion-continuity test", "Low-medium"],
+    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Texture check; in the head-turn challenge also the motion-continuity test", "Low-medium"],
     ["3-D mask / deepfake injection", "1", "3", "3", "Out of scope for laptop hardware; teacher review and spot checks", "Medium (accepted)"],
     ["Look-alike / twin", "1", "2", "2", "Margin rule: ambiguous matches go to review", "Low"],
     ["Enrollment fraud (someone enrols in another's name)", "1", "3", "3", "Enrollment only in front of the teacher with student ID card; consent form signed", "Low"],
@@ -374,9 +386,12 @@ own_rows = [["Enrolled identities", "30-50", OWN["n_enrolled"] if OWN else PENDI
              ", ".join(OWN["per_condition"]) if OWN else PENDING],
             ["Unknown / impostor persons", "10", OWN["n_unknown_people"] if OWN else PENDING],
             ["Spoof samples (print, screen, video)", ">= 100",
-             f"{sum(LIV['texture']['n_attacks'].values())} face frames "
-             f"({', '.join(f'{k} {v}' for k, v in LIV['texture']['n_attacks'].items())})"
-             if LIV else PENDING]]
+             "; ".join(([f"own webcam: {sum(LIV['texture']['n_attacks'].values())} face frames ("
+                         + ", ".join(f"{k} {v}" for k, v in LIV['texture']['n_attacks'].items()) + ")"]
+                        if LIV and "texture" in LIV else []) +
+                       ([f"public: {PUB['texture']['per_video']['n_attack']} attack recordings, "
+                         f"{sum(PUB['texture']['n_attacks'].values())} face frames"] if PUB else []))
+             or PENDING]]
 T(["Item", "Minimum", "Collected"], own_rows, "Own dataset against the assignment minimums",
   widths=[7.5, 2.3, 6.2])
 if OWN:
@@ -468,20 +483,23 @@ P("Colour-texture analysis. Recaptured faces lose fine skin texture and gain pri
   "LBP histograms (radius 1 and 2) on the Y, Cr and Cb channels, four FFT band-energy and "
   "peak features, and six HSV saturation / brightness / glare statistics (70 features). An "
   "RBF-SVM outputs P(real). In live mode the score is averaged over the frames of the person at the camera.")
-P("Two operating modes. Freestyle (the default, LIVENESS_MODE = 'texture'): the student just "
-  f"looks at the camera; after {config.FREESTYLE_FRAMES} recognised frames they are marked if at "
-  f"least {config.FREESTYLE_VOTES} are a confident ACCEPT of the same student and the texture "
-  "check passes, so one blurred frame from a weak webcam neither marks nor blocks anyone. Strict "
-  "(LIVENESS_MODE = 'both'): the head-turn challenge AND the texture check must pass. The "
-  "challenge stops flat prints and screens (a flat face cannot move its nose relative to its "
-  "eyes, so a tilted photo never even registers as a head turn), and the texture check stops "
-  "what the geometry cannot: replayed videos that happen to match the turn order and strongly "
-  "bent prints. We made freestyle the default after testing in Colab: at about 2 frames per "
-  "second the challenge took long, real students failed it on a low-quality webcam, and users "
-  "found the instructions annoying. Strict mode remains one setting away for courses where "
-  "proxy attendance is a real problem. In both modes every recognised person at the camera is "
-  "checked, also one who is already marked present, so a photo of a present student is not "
-  "shown as already marked. Section 6.4 compares none / texture / challenge / both.")
+P("Adaptive fusion (our default, LIVENESS_MODE = 'adaptive'). The student just looks at the "
+  f"camera; after {config.FREESTYLE_FRAMES} recognised frames they are marked if at least "
+  f"{config.FREESTYLE_VOTES} are a confident ACCEPT of the same student (one blurred frame from a "
+  "weak webcam neither marks nor blocks anyone) and the texture check is confident. Only if the "
+  "texture check is doubtful is that person asked for the head-turn challenge (step-up), "
+  "instead of being rejected: a real person passes it in a few seconds, a photo or phone screen "
+  "cannot, because a flat face cannot move its nose relative to its eyes. The texture "
+  "threshold is not a fixed number: it is chosen from cross-validated data and stored with the "
+  f"model, as the strictest value that sends at most {config.TEXTURE_STEPUP_RATE:.0%} of real "
+  "people to the step-up. We arrived here in steps: the challenge for everyone (mode 'both') "
+  "was the most secure, but in Colab at about 2 frames per second it was slow, failed real "
+  "students on a low-quality webcam and annoyed users; texture alone (mode 'texture') was "
+  "convenient but, as Section 6.4 shows, lets most spoofs through when trained on other "
+  "people's cameras. Adaptive keeps the convenience for the clear cases and the geometry for "
+  "the doubtful ones. Every recognised person at the camera is checked, also one already "
+  "marked present, so a photo of a present student is not shown as already marked. Section "
+  "6.4 compares none / texture / challenge / both / adaptive.")
 H("5.3 Privacy by design", 2)
 for s in ["Data minimisation: only 128-d embeddings are stored. Raw enrollment images are discarded after "
           "embedding (KEEP_RAW_IMAGES = False).",
@@ -616,37 +634,82 @@ if LFW:
       f"{fp('@T=0.40 hybrid, augmented_templates')}), while robustness improves only slightly "
       f"(Section 6.5). We switched it off: a direct case of robustness versus security.")
 H("6.4 Liveness: APCER and BPCER", 2)
-if LIV:
+if PUB:
+    pt = PUB["texture"]
+    pv = pt["per_video"]
+    att = [a for a in ATTACKS if a in pt["at_0.5"]["APCER"]]
+    rows = [["Per frame, threshold 0.50", pct(pt["at_0.5"]["BPCER"])] +
+            [pct(pt["at_0.5"]["APCER"][a]) for a in att],
+            ["Per recording, threshold 0.50", pct(pv["at_0.5"]["BPCER"])] +
+            [pct(pv["at_0.5"]["APCER"][a]) for a in att],
+            [f"Per recording, step-up threshold {pv['stepup_threshold']:.2f}", pct(pv["at_stepup"]["BPCER"])] +
+            [pct(pv["at_stepup"]["APCER"][a]) for a in att]]
+    T(["Texture check", "BPCER"] + [f"APCER {a}" for a in att], rows,
+      "Texture liveness on public spoof samples (subject-disjoint 5-fold cross-validation)",
+      widths=[6.4, 2.6] + [2.8] * len(att))
+    names = "; ".join(f"{s['name']}, {s['license']}" for s in PUB.get("sources", []))
+    P(f"Public spoof benchmark. Because collecting hundreds of spoof samples from classmates is "
+      f"slow, we also used free public samples ({names}): {pt['n_samples']} face frames from "
+      f"{pt['n_subjects']} subjects or attack recordings ({pt['n_bona_fide']} bona fide; attacks: "
+      + ", ".join(f"{k} {v}" for k, v in pt["n_attacks"].items()) +
+      f"; {pt['n_recordings']} recordings). 'video' are faces replayed on a phone or tablet "
+      f"screen. Folds never share a subject. Per recording means the mean P(real) over its frames, "
+      f"as the live check averages over a person's frames. The result is sobering: at the "
+      f"threshold that sends at most {pv['stepup_target']:.0%} of real people to the head-turn "
+      f"step-up, {pct(pv['at_stepup']['APCER'].get('print'))} of printed photos and "
+      f"{pct(pv['at_stepup']['APCER'].get('video'))} of screen replays would still pass on texture "
+      f"alone. We compared five classifiers (RBF-SVM, logistic regression, random forest, extra "
+      f"trees, gradient boosting) and richer 59-bin colour-LBP features: all reached a per-recording "
+      f"equal error rate of roughly 20-30% (Section 11), the known weakness of hand-crafted "
+      f"texture features across devices. Two further caveats: these clips come from many phones, "
+      f"not our webcam; and the real faces and screen replays show different populations, so a "
+      f"colour model may partly learn skin tone. This is why the texture check alone never "
+      f"rejects anyone in our default mode: a doubtful score only triggers the head-turn step-up "
+      f"(Section 5.2), which a photo or screen cannot pass.")
+    F(FIG / "liveness_texture_public.png", "Texture liveness per recording against the threshold (public samples).", 13)
+if LIV and "enrollment_bias_check" in LIV:
+    bc = LIV["enrollment_bias_check"]
+    P(f"Bias check on our own population: a texture model trained only on the public samples "
+      f"would send {pct(bc['share_flagged'])} of our {bc['n_people']} enrolled classmates (scored on "
+      f"their enrollment videos) to the head-turn step-up (median P(real) {bc['median_p_real']:.2f}). "
+      f"The deployed model therefore also learns from our enrollment videos as real faces.")
+if LIV and "texture" in LIV:
     tx = LIV["texture"]
-    rows = [["Texture @0.5", pct(tx["at_0.5"]["BPCER"])] +
+    tv = tx["per_video"]
+    rows = [["Texture per frame @0.50", pct(tx["at_0.5"]["BPCER"])] +
             [pct(tx["at_0.5"]["APCER"].get(a)) for a in ("print", "screen", "video")],
-            [f"Texture @{tx['threshold_bpcer_5pct']:.2f}", pct(tx["at_bpcer_5pct"]["BPCER"])] +
-            [pct(tx["at_bpcer_5pct"]["APCER"].get(a)) for a in ("print", "screen", "video")]]
+            [f"Texture per recording @{tv['stepup_threshold']:.2f}", pct(tv["at_stepup"]["BPCER"])] +
+            [pct(tv["at_stepup"]["APCER"].get(a)) for a in ("print", "screen", "video")]]
     if "fusion_ablation" in LIV:
         for k, r in LIV["fusion_ablation"].items():
             rows.append([k, pct(r["BPCER"])] + [pct(r["APCER"].get(a)) for a in ("print", "screen", "video")])
     T(["Configuration", "BPCER", "APCER print", "APCER screen", "APCER video"], rows,
       "Liveness on our recorded attacks (subject-disjoint cross-validation)", widths=[5, 2.5, 2.8, 2.8, 2.8])
-    b5 = tx["at_bpcer_5pct"]
-    s = (f"The texture SVM was evaluated with subject-disjoint cross-validation on "
-         f"{tx['n_samples']} face frames from {tx['n_subjects']} subjects. At the strictest threshold "
-         f"that keeps BPCER at or below 5% ({tx['threshold_bpcer_5pct']:.2f}) its APCER is "
-         + ", ".join(f"{a} {pct(b5['APCER'][a])}" for a in ATTACKS if a in b5["APCER"]) + ".")
+    s = (f"On our own webcam recordings ({tx['n_samples']} face frames, {tx['n_recordings']} "
+         f"recordings, {tx['n_subjects']} subjects, subject-disjoint cross-validation) the texture "
+         f"check sends {pct(tv['at_stepup']['BPCER'])} of real recordings to the step-up and lets "
+         + ", ".join(f"{pct(x)} of {a} attacks" for a, x in tv["at_stepup"]["APCER"].items())
+         + " through on texture alone.")
     fa = LIV.get("fusion_ablation")
     if fa and "both (AND)" in fa:
         s += (f" On the challenge clips, texture only gives APCER {pct(fa['texture only']['APCER_max'])} "
-              f"(worst type), the head-turn challenge only {pct(fa['challenge only']['APCER_max'])}, and "
-              f"both together {pct(fa['both (AND)']['APCER_max'])}, while BPCER goes from "
-              f"{pct(fa['texture only']['BPCER'])} / {pct(fa['challenge only']['BPCER'])} to "
-              f"{pct(fa['both (AND)']['BPCER'])}: every extra check that stops attacks also costs some "
-              f"genuine students a retry. (Clip texture scores come from the final model, so the clip "
-              f"rows are slightly optimistic for texture.)")
+              f"(worst type), the head-turn challenge only {pct(fa['challenge only']['APCER_max'])}, "
+              f"both {pct(fa['both (AND)']['APCER_max'])} and our adaptive default "
+              f"{pct(fa['adaptive (step-up)']['APCER_max'])}, with BPCER (real students finally "
+              f"rejected) {pct(fa['texture only']['BPCER'])} / {pct(fa['challenge only']['BPCER'])} / "
+              f"{pct(fa['both (AND)']['BPCER'])} / {pct(fa['adaptive (step-up)']['BPCER'])}. (Clip "
+              f"texture scores come from the final model, so the clip rows are slightly optimistic "
+              f"for texture.)")
     P(s)
-    F(PFIG / "liveness_texture_own_data.png", "Texture liveness error rates against the threshold (own data).", 14)
+    F(PFIG / "liveness_texture_own_data.png", "Texture liveness per recording against the threshold (own data).", 14)
+elif PUB:
+    P("Spoof clips recorded with our own demo webcam are optional in this setup (the deployed "
+      "model is trained on the public samples and our enrollment videos); if recorded, their "
+      "results and the none / texture / challenge / both / adaptive ablation appear here, and the "
+      "live demo shows the attacks in real time.")
 else:
-    TODO("record the spoof clips (MANUAL_STEPS.md Step 6), run the first cell of notebook "
-         "section 5 and rebuild (cell 6): the APCER / BPCER table per attack type, the "
-         "none / texture / challenge / both ablation and their discussion appear here automatically.")
+    TODO("run the first cell of notebook section 5 (it downloads public spoof samples) and "
+         "rebuild (cell 6): the APCER / BPCER tables and their discussion appear here automatically.")
 if SYN:
     c = SYN["challenge_simulation"]["pass_rate"]
     P(f"Mechanism check by simulation (not evidence of field performance). We projected a 3-D "
@@ -696,11 +759,11 @@ if LFW:
       "Latency per frame with one face, 640x480, laptop CPU", widths=[8, 4])
     P(f"Footprint: detector {fp['yunet']:.2f} MB + recogniser {fp['sface']:.1f} MB; one student's "
       f"encrypted templates take a few tens of KB, so a class of 50 needs well under 5 MB. Model "
-      f"and database together fit easily on a Raspberry Pi-class device. Freestyle mode decides "
+      f"and database together fit easily on a Raspberry Pi-class device. The adaptive mode decides "
       f"after {config.FREESTYLE_FRAMES} recognised frames: about "
       f"{config.FREESTYLE_FRAMES * m['total_per_frame'] / 1000:.2f} s of computation on this laptop "
       f"with a local camera, and about 1-2 s in Google Colab, where the browser round trip limits "
-      f"the live view to a few frames per second (about 2 in our tests). Strict mode adds the "
+      f"the live view to a few frames per second (about 2 in our tests). A step-up (or strict mode) adds the "
       f"head-turn challenge, 3-6 s of the student's time, capped at {config.CHALLENGE_TIMEOUT_S:g} s "
       f"after the first straight look; that, not computation, then dominates entry time (Section 8).")
 H("6.7 Fairness", 2)
@@ -820,11 +883,12 @@ T(["Setting", "Value", "Justification"], [
     ["Templates per student", f"10-{config.ENROLL_MAX_TEMPLATES}, no augmentation", "Ablation: recall saturates at 3; augmentation raised FPIR"],
     ["T_accept / T_review / margin", f"{config.T_ACCEPT} / {config.T_REVIEW} / {config.MIN_MARGIN}", "Above every LFW impostor score (1:N safety); review zone from the EER"],
     ["Quality gate", "on", "Blurred / dark / side faces go to review, never auto-accepted"],
-    ["Liveness", (f"freestyle: texture >= {config.TEXTURE_THRESHOLD}, {config.FREESTYLE_VOTES} of "
-                  f"{config.FREESTYLE_FRAMES} frames ACCEPT" if config.LIVENESS_MODE == "texture" else
+    ["Liveness", (f"adaptive: texture check, head turns if doubtful (threshold chosen for <= "
+                  f"{config.TEXTURE_STEPUP_RATE:.0%} step-ups); {config.FREESTYLE_VOTES} of "
+                  f"{config.FREESTYLE_FRAMES} frames ACCEPT" if config.LIVENESS_MODE == "adaptive" else
                   f"{config.LIVENESS_MODE}: {config.CHALLENGE_STEPS}-step challenge AND texture >= "
                   f"{config.TEXTURE_THRESHOLD}"),
-     "Usability first by default; strict mode ('both') when spoofing is a real risk (Section 6.4, 8)"],
+     "Convenient for clear cases, geometric check for doubtful ones; strict mode ('both') for exams (Sections 6.4, 8)"],
     ["Retention", f"{config.TEMPLATE_RETENTION_DAYS} days templates", "One semester; consent form"],
 ], "Final configuration", widths=[4, 5, 7])
 
@@ -843,10 +907,12 @@ for lead, s in [
     ("Spoof resistance vs usability. ", "This is the trade-off we changed our mind on. The "
      "head-turn challenge is the stronger defence, but in real use it added several seconds per "
      "student, failed real students on a low-quality webcam at a low frame rate, and annoyed "
-     "users. We therefore deploy freestyle by default (texture only, about 1-2 s, no "
-     "instructions) and accept a weaker defence against screen and video replay, which the "
-     "'texture only' and 'both' rows in Section 6.4 quantify. The teacher can switch to strict "
-     "mode with one setting, for example for an exam or after a proxy incident."),
+     "users. Texture alone was convenient but weak across devices (Section 6.4). We therefore "
+     "deploy the adaptive mode: no instructions for clear cases (about 1-2 s), head turns only "
+     "for doubtful ones, so the cost of security is paid by suspicious attempts, not by every "
+     "student. Prints that fool the texture check still pass, which the 'adaptive' row in "
+     "Section 6.4 quantifies. The teacher can switch to strict mode with one setting, for example "
+     "for an exam or after a proxy incident."),
     ("Utility vs privacy. ", "We store embeddings, not images. The price is that changing the "
      "model (a new SFace version) requires every student to re-enrol, because old templates "
      "cannot be converted. We accept that cost because a leaked image database is permanent "
@@ -923,6 +989,10 @@ for lead, s in [
 # ======================================================== 11. limits ====
 H("11. Limitations and future work")
 for s in ["The own dataset is small and from one camera; results may not transfer to other rooms or cameras.",
+          "Hand-crafted texture features generalise poorly across cameras: on the public samples all five "
+          "classifiers we tried (and richer colour-LBP features) stayed at a per-recording error of about "
+          "20-30%. A CNN trained on a large anti-spoofing set, plus more of our own webcam recordings, "
+          "would be the next step.",
           "The texture model is trained on our own few attack instruments (one printer, a few phones); "
           "an unseen screen type may get through. A CNN trained on a public anti-spoofing dataset "
           "(e.g. CelebA-Spoof, OULU-NPU) would generalise better.",
@@ -948,6 +1018,7 @@ for r in ["Huang, G. B., Ramesh, M., Berg, T., & Learned-Miller, E. (2007). Labe
           "ISO/IEC 19795-1:2021. Biometric performance testing and reporting - Part 1: Principles and framework.",
           "Grother, P., Ngan, M., & Hanaoka, K. (2019). Face Recognition Vendor Test Part 3: Demographic Effects. NISTIR 8280.",
           "Regulation (EU) 2016/679 (General Data Protection Regulation), Article 9.",
+          "TrainingDataPro (2023). printed_photos_attacks and anti-spoofing_replay (free samples). Hugging Face datasets, CC BY-ND 4.0 / CC BY-NC-ND 4.0.",
           "OpenCV, scikit-learn, Flask and cryptography open-source libraries."]:
     doc.add_paragraph(r, style="List Number")
 

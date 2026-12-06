@@ -92,10 +92,14 @@ def texture_features(face_bgr):
 
 class TextureLiveness:
     def __init__(self, model_path=config.TEXTURE_MODEL):
-        self.model = None
+        self.model, self.threshold = None, config.TEXTURE_THRESHOLD
         if model_path and model_path.exists():
             import joblib
-            self.model = joblib.load(model_path)
+            saved = joblib.load(model_path)
+            if isinstance(saved, dict):          # model + the threshold chosen from its data
+                self.model, self.threshold = saved["model"], saved["threshold"]
+            else:
+                self.model = saved
 
     @property
     def ready(self):
@@ -109,18 +113,25 @@ class TextureLiveness:
         return float(self.model.predict_proba(x)[0, 1])
 
 
-def train_texture_model(X, y, out_path=config.TEXTURE_MODEL):
-    """y: 1 = bona fide, 0 = attack."""
+def train_texture_model(X, y, out_path=config.TEXTURE_MODEL, threshold=None):
+    """y: 1 = bona fide, 0 = attack. RBF-SVM with Platt-scaled P(real); chosen over logistic
+    regression, random forest, extra trees and gradient boosting by per-video error on the
+    public spoof samples. The file stores the model AND its decision threshold."""
+    import warnings
+
     import joblib
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import StandardScaler
     from sklearn.svm import SVC
     clf = make_pipeline(StandardScaler(), SVC(C=4.0, gamma="scale", probability=True,
                                               class_weight="balanced", random_state=0))
-    clf.fit(X, y)
+    with warnings.catch_warnings():   # 'probability' is deprecated from sklearn 1.9 (pinned <1.11)
+        warnings.simplefilter("ignore", FutureWarning)
+        clf.fit(X, y)
     if out_path:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(clf, out_path)
+        joblib.dump({"model": clf, "threshold": float(threshold if threshold is not None
+                                                      else config.TEXTURE_THRESHOLD)}, out_path)
     return clf
 
 

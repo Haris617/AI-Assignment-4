@@ -13,6 +13,11 @@ Keep the signed forms on paper (or as scans) with the group leader. Never upload
 | Unknown / impostor persons (not enrolled) | 10 | 10, with consent, never enrolled |
 | Spoof samples (print, phone screen, video replay) | 100 | 150+ (e.g. 10 subjects x 3 attack types x 5) |
 
+Public supplement (allowed by the brief for pretraining / comparison): free spoof samples from
+TrainingDataPro on Hugging Face (`printed_photos_attacks`, CC BY-ND 4.0, and `anti-spoofing_replay`,
+CC BY-NC-ND 4.0; non-commercial use, never redistributed) train the texture model together with our
+own webcam clips and give a public APCER/BPCER benchmark (`eval_liveness.py --public`).
+
 Make the data **deliberately imperfect**: some blur, side angles, uneven light, look-alike
 students, glasses on and off, and if possible a second capture a few weeks later
 (haircut, beard). Note those cases in `metadata.csv`.

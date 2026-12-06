@@ -3,7 +3,7 @@
   python kiosk.py --course CSC-325 --camera            # live door camera
   python kiosk.py --course CSC-325 --image class.jpg   # class photo
   python kiosk.py --course CSC-325 --video clip.mp4    # recorded video
-  --liveness none|texture|challenge|both   (default from config.py)
+  --liveness none|texture|adaptive|challenge|both   (default from config.py)
 """
 import argparse
 import time
@@ -54,7 +54,7 @@ def main():
     ap.add_argument("--image")
     ap.add_argument("--video")
     ap.add_argument("--liveness", default=config.LIVENESS_MODE,
-                    choices=["none", "texture", "challenge", "both"])
+                    choices=["none", "texture", "adaptive", "challenge", "both"])
     a = ap.parse_args()
     if not (a.camera or a.image or a.video):
         ap.error("choose an input: --camera, --image or --video")

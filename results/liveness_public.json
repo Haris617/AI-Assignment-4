@@ -1,0 +1,59 @@
+{
+  "texture": {
+    "n_samples": 2379,
+    "n_bona_fide": 788,
+    "n_attacks": {
+      "print": 766,
+      "video": 825
+    },
+    "n_subjects": 55,
+    "n_recordings": 108,
+    "at_0.5": {
+      "BPCER": 0.3616751269035533,
+      "APCER": {
+        "print": 0.15404699738903394,
+        "video": 0.15757575757575756
+      },
+      "APCER_max": 0.15757575757575756,
+      "ACER": 0.25962544223965545
+    },
+    "threshold_bpcer_5pct": null,
+    "per_video": {
+      "n_real": 52,
+      "n_attack": 56,
+      "at_0.5": {
+        "BPCER": 0.3269230769230769,
+        "APCER": {
+          "print": 0.07692307692307693,
+          "video": 0.13333333333333333
+        },
+        "APCER_max": 0.13333333333333333,
+        "ACER": 0.23012820512820514
+      },
+      "stepup_threshold": 0.7,
+      "stepup_target": 0.35,
+      "stepup_target_met": true,
+      "at_stepup": {
+        "BPCER": 0.34615384615384615,
+        "APCER": {
+          "print": 0.07692307692307693,
+          "video": 0.0
+        },
+        "APCER_max": 0.07692307692307693,
+        "ACER": 0.21153846153846154
+      }
+    }
+  },
+  "sources": [
+    {
+      "name": "TrainingDataPro printed_photos_attacks (free sample: 26 people, live video + selfie + printed-photo attack video each)",
+      "url": "https://huggingface.co/datasets/TrainingDataPro/printed_photos_attacks",
+      "license": "CC BY-ND 4.0"
+    },
+    {
+      "name": "TrainingDataPro anti-spoofing_replay (free sample: 30 videos replayed on a phone or tablet screen)",
+      "url": "https://huggingface.co/datasets/TrainingDataPro/anti-spoofing_replay",
+      "license": "CC BY-NC-ND 4.0"
+    }
+  ]
+}

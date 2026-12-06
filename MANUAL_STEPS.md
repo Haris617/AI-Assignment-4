@@ -120,7 +120,11 @@ Upload to `data/own/test/classroom/` named `unknown_01.mp4`, `unknown_02.mp4`, .
 
 ---
 
-## Step 6: Record the spoofs with the webcam (one evening; group members only)
+## Step 6 (optional): Record spoofs with your own webcam (group members only)
+
+**You can skip this step.** The anti-spoof model is trained on free public spoof samples (the first cell of
+section 5 downloads them), and the report uses their results. Your own clips only make it more reliable for
+*your* webcam and add an own-camera table to the report.
 
 Use **3–5 group members** who ticked "spoofing tests". Record with the **same laptop webcam you will use in the demo**,
 so the system learns that camera.
@@ -185,7 +189,7 @@ Run cells **1**, **1b** and **2**, then in order:
 1. **Cell 4a**: enrolls everyone from the `enroll/` videos. It prints a line per person; each should say `OK`.
    If one says `NOT ENROLLED` or `ENROLLED with only N templates`, record that person's enrollment video again
    with better light (and a slow, full head movement), upload, run 3d, then 4a again.
-2. **Section 5, first cell**: liveness training and spoof tables (a few minutes).
+2. **Section 5, first cell**: trains the anti-spoof (texture) model and makes the spoof tables. It downloads free public spoof samples once (~2 GB, a few minutes) and adds your own spoof clips from Step 6, so it also works before you have recorded any. Run 7a again afterwards.
 3. **Section 5, second cell**: recognition results on your test sessions (a few minutes).
 4. **Section 5, third cell**: the threshold check. If it prints `OK`, go on.
    If it says *Raise T_ACCEPT to 0.xx*:
@@ -207,15 +211,20 @@ Run cells **1**, **1b** and **2**, then in order:
 2. **Cell 7a**: set `COURSE` (e.g. `CSC-325`) and run it once (and again after enrolling someone new).
 3. **Cell 7b**: the **live camera**. Run it once and leave it running; people come in front of the camera one after another.
    - Allow the camera when the browser asks. A box with the name appears on each face.
-   - **Freestyle (default, `LIVENESS = 'texture'` in 7a):** just look at the camera for about a second. No instructions.
-     After 3 frames you are marked **PRESENT** if at least 2 of them confidently match you and the texture (anti-spoof) check passes.
+   - **Adaptive (default, `LIVENESS = 'adaptive'` in 7a):** just look at the camera for about a second. No instructions.
+     After 3 frames you are marked **PRESENT** if at least 2 of them confidently match you and the anti-spoof (texture) check is confident.
+     **Only if that check is unsure** does it ask *you* to turn your head (the turn meter appears in the grey line). A real person
+     passes in a few seconds; a photo or phone screen cannot. The better the check is trained (your enrollment videos, your
+     own spoof clips), the fewer real people are asked.
    - The result appears in red above the video: **PRESENT**, **ALREADY MARKED**, **REVIEW**, **UNKNOWN** or **SPOOF?**, with the reason after the dash.
    - **REVIEW instead of PRESENT?** The reason says why:
      - `image problems: blurry` / `too_dark`: more light on your face, sit closer, clean the webcam lens.
      - `low confidence` (score 0.30-0.45): your enrollment is weak. Enroll yourself again with **4b** in the same place and light, then run 7a again.
-   - **Train the texture model before the spoof demo** (first cell of section 5). Until it is trained, freestyle mode has
-     **no** spoof protection: a photo of an enrolled student will be marked. 7a prints a warning while that is the case.
-   - **Strict mode** (`LIVENESS = 'both'` in 7a, e.g. for the live-spoof part of the demo): random head turns as well.
+   - **Train the anti-spoof model before using 7b** (first cell of section 5; it works with the public samples alone, no
+     recording needed). Until it is trained there is **no** spoof protection: a photo of an enrolled student will be marked. 7a warns you.
+     Run it again after uploading your classmates' enrollment videos (they teach it what real faces of your class look like),
+     and again if you record own spoof clips (Step 6, optional but they help most for *your* webcam).
+   - **Strict mode** (`LIVENESS = 'both'` in 7a): head turns for everyone.
      The grey line is then a turn meter (`turn 1/3 LEFT: now +0.07, need +0.18`): turn until "now" passes "need", then back to the centre.
      If your real face gets SPOOF? there, the reason says what happened (timeout, turned the wrong way, discontinuous motion).
    - Click **Stop** when finished. After any change to `config.py`: Restart session, then cells 1, 1b, 2, 7a.
@@ -263,9 +272,9 @@ Record the screen with **Win + G** (Xbox Game Bar) or OBS Studio while you use t
 |---|---|
 | 0:00–1:00 | Who you are, the problem, and that it runs in Google Colab |
 | 1:00–2:00 | Enroll one member live (cell 4b) |
-| 2:00–3:30 | Cell 7b live camera (freestyle): a real person looks at the camera → PRESENT; stays → ALREADY MARKED |
+| 2:00–3:30 | Cell 7b live camera (adaptive): a real person looks at the camera → PRESENT; stays → ALREADY MARKED |
 | 3:30–4:00 | Same live view, a non-enrolled person steps in → UNKNOWN |
-| 4:00–6:00 | **Live spoofing**: printed photo, phone photo, replayed video → SPOOF? (texture model trained). Then 7a with `LIVENESS = 'both'` (strict mode): show the head turns and a photo failing them |
+| 4:00–6:00 | **Live spoofing** (adaptive mode): show a printed photo and a phone photo → the system asks for head turns → the photo cannot do them → **SPOOF?**. Then a replayed video. Explain why real students are only rarely asked to turn |
 | 6:00–6:30 | Cell 7c (class photo): many faces at once |
 | 6:30–8:00 | Admin website (cell 8): confirm a review case, correct a record, export CSV, delete a student, access log |
 | 8:00–9:30 | Results in the report: EER, ROC/DET figure, APCER/BPCER table, threshold choice, recommendation |

@@ -64,11 +64,14 @@ CHALLENGE_YAW = 0.18           # yaw proxy needed to count a turn
 CHALLENGE_PARALLAX = 0.10      # 3-D parallax residual needed (flat photo ~0)
 CHALLENGE_MAX_JUMP = 0.15      # max per-frame face-shape change / eye distance (photo swap);
                                # a real turn at 15 fps changes shape ~0.04 per frame
-TEXTURE_THRESHOLD = 0.50       # P(real) from the texture SVM
-# "texture" = freestyle (default): no instructions, passive texture check, decided from a few
-#             frames. "both" = strict: head-turn challenge AND texture (stops more spoofs, but
-#             every student has to turn their head). "challenge" / "none" for the ablation.
-LIVENESS_MODE = "texture"
+TEXTURE_THRESHOLD = 0.50       # P(real) fallback; a trained model carries its own threshold,
+TEXTURE_STEPUP_RATE = 0.35     # chosen as the strictest one that sends at most this share of
+                               # real people (per video, cross-validated) to the head-turn step
+# "adaptive" (default) = freestyle with step-up: no instructions; only if the texture check
+#             is doubtful is that person asked for the head turns (a photo cannot do them).
+# "texture" = pure freestyle (texture only). "both" = strict: head turns AND texture for
+#             everyone. "challenge" / "none" for the ablation.
+LIVENESS_MODE = "adaptive"
 FREESTYLE_FRAMES = 3           # freestyle: frames looked at before deciding
 FREESTYLE_VOTES = 2            # ... of which at least this many must be a confident ACCEPT
 

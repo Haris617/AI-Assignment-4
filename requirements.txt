@@ -1,6 +1,6 @@
 numpy>=2.0
 opencv-python>=4.8
-scikit-learn>=1.4
+scikit-learn>=1.4,<1.11
 flask>=3.0
 cryptography>=42
 matplotlib>=3.8

@@ -3,7 +3,7 @@
   python kiosk.py --course CSC-325 --camera            # live door camera
   python kiosk.py --course CSC-325 --image class.jpg   # class photo
   python kiosk.py --course CSC-325 --video clip.mp4    # recorded video
-  --liveness none|texture|adaptive|challenge|both   (default from config.py)
+  --liveness flag|adaptive|texture|both|challenge|none   (default from config.py)
 """
 import argparse
 import time
@@ -17,7 +17,8 @@ from attendance.pipeline import Station
 
 COLORS = {"PRESENT": (0, 200, 0), "ALREADY MARKED": (0, 160, 0), "REVIEW": (0, 200, 255),
           "UNKNOWN": (0, 0, 255), "SPOOF?": (255, 0, 255), "LIVENESS CHECK": (255, 200, 0),
-          "CHECKING...": (255, 200, 0), "WAITING": (190, 190, 190)}
+          "CHECKING...": (255, 200, 0), "WAITING": (190, 190, 190),
+          "PRESENT (flagged)": (0, 200, 160)}
 
 
 def names(db):
@@ -54,7 +55,7 @@ def main():
     ap.add_argument("--image")
     ap.add_argument("--video")
     ap.add_argument("--liveness", default=config.LIVENESS_MODE,
-                    choices=["none", "texture", "adaptive", "challenge", "both"])
+                    choices=["none", "texture", "flag", "adaptive", "challenge", "both"])
     a = ap.parse_args()
     if not (a.camera or a.image or a.video):
         ap.error("choose an input: --camera, --image or --video")

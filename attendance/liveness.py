@@ -169,6 +169,7 @@ class ChallengeSession:
         self.ref_emb = None
         self.need_center = False      # must come back to centre between turns
         self.prev_lm = None
+        self.prev_t = None            # time of the previous frame (frame-rate-aware continuity)
         self.jump_lm = None           # landmarks just after a large jump, not yet confirmed
         self.jump_n = 0
         self.max_parallax = 0.0
@@ -200,11 +201,18 @@ class ChallengeSession:
         # so a jump only counts once the next frame confirms the new pose.
         lm = face.landmarks
         iod = np.linalg.norm(lm[0] - lm[1]) + 1e-6
+        now = time.time()
+        # CHALLENGE_MAX_JUMP is per frame at >= 15 frames/s. At a low frame rate (Colab: 2-3
+        # frames/s) a normal head turn moves much further between two frames, so the limit
+        # grows with the time between frames (a photo swap is then harder to tell apart).
+        dt = (now - self.prev_t) if (self.use_clock and self.prev_t is not None) else 0.0
+        max_jump = config.CHALLENGE_MAX_JUMP * max(1.0, dt * 15.0)
+        self.prev_t = now
         if self.prev_lm is not None:
             jump = _shape_jump(self.prev_lm, lm, iod)
-            if jump > config.CHALLENGE_MAX_JUMP:
+            if jump > max_jump:
                 if self.jump_lm is not None and \
-                        _shape_jump(self.jump_lm, lm, iod) <= config.CHALLENGE_MAX_JUMP:
+                        _shape_jump(self.jump_lm, lm, iod) <= max_jump:
                     self.jump_n += 1
                     if self.jump_n >= 1:
                         return self._finish(False, f"discontinuous motion (photo swap?), "
@@ -248,7 +256,7 @@ class ChallengeSession:
     def gap(self):
         """No face in this frame (motion blur, looked away): restart the continuity check,
         so the next face is not compared with one from before the gap."""
-        self.prev_lm, self.jump_lm, self.jump_n = None, None, 0
+        self.prev_lm, self.prev_t, self.jump_lm, self.jump_n = None, None, None, 0
 
     def _finish(self, ok, reason):
         self.result, self.reason = ok, reason

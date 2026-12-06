@@ -67,11 +67,13 @@ CHALLENGE_MAX_JUMP = 0.15      # max per-frame face-shape change / eye distance 
 TEXTURE_THRESHOLD = 0.50       # P(real) fallback; a trained model carries its own threshold,
 TEXTURE_STEPUP_RATE = 0.35     # chosen as the strictest one that sends at most this share of
                                # real people (per video, cross-validated) to the head-turn step
-# "adaptive" (default) = freestyle with step-up: no instructions; only if the texture check
-#             is doubtful is that person asked for the head turns (a photo cannot do them).
-# "texture" = pure freestyle (texture only). "both" = strict: head turns AND texture for
+# "flag" (default) = never any head movement: a recognised student is marked; if the texture
+#             (anti-spoof) check is doubtful the mark is ALSO put in the teacher's review queue
+#             as "possible photo / screen" (human in the loop).
+# "adaptive" = no instructions, head turns only when the texture check is doubtful.
+# "texture" = texture blocks doubtful faces. "both" = strict: head turns AND texture for
 #             everyone. "challenge" / "none" for the ablation.
-LIVENESS_MODE = "adaptive"
+LIVENESS_MODE = "flag"
 FREESTYLE_FRAMES = 3           # freestyle: frames looked at before deciding
 FREESTYLE_VOTES = 2            # ... of which at least this many must be a confident ACCEPT
 

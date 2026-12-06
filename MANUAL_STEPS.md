@@ -1,305 +1,334 @@
-# What You Must Do Manually: Step by Step (Google Colab)
+# What You Must Do: Step by Step
 
-Everything runs in **Google Colab** from one notebook: `Attendance_Colab.ipynb`.
-Your laptop is only used to upload the folder once and to record the screen for the demo.
-The code, the public-benchmark results and most of the report are already done.
+The code, the anti-spoof model setup, the public results and the report text are **done**.
+What is left needs real people: consent forms, recording your classmates, running the notebook, and the demo.
+Everything runs in **Google Colab** (notebook `Attendance_Colab.ipynb`). Your laptop is only for uploading once and recording the demo.
 
-**Total time:** about 2 class periods for recording, 1 evening for spoofs, 1 day for writing and the demo.
-**Split the work:** one member handles consent forms, one films, one uploads and renames files, one writes.
+Each step says **Do** (what you do) and **Done when** (how you know it worked).
 
 ---
 
-## Step 0: Put the project in Google Drive (once, 10 minutes)
+## Overview
 
-1. Go to **drive.google.com** → **My Drive** → **New** → **New folder** → name it exactly `AI Assignment 4`.
-2. Open that new folder.
-3. On the laptop, open the `AI Assignment 4` folder, select **everything except `.venv`**
-   (Ctrl + A, then Ctrl + click `.venv` to unselect), and drag it into the Drive folder in the browser.
-4. Wait until the upload panel at the bottom right says all items are uploaded.
+| Step | What | When | Time |
+|---|---|---|---|
+| 0 | Upload the project to Google Drive | once, first | 10 min |
+| 1 | First Colab run: passwords and folders | once | 10 min |
+| 2 | Consent forms | before any recording | 1–2 days |
+| 3 | `roster.csv` and `metadata.csv` | before Step 7 | 20 min |
+| 4 | Record enrollment videos (30+ classmates) | class period 1 | 1 period |
+| 5 | Record test videos (+ 10 unknown people) | another day / places | 1 period |
+| 6 | Upload, rename, encrypt (after every recording day) | after Steps 4 and 5 | 30 min |
+| 7 | Enroll everyone (cell 4a) | after Steps 3, 4, 6 | 10 min |
+| 8 | Train the anti-spoof model (cell 5a) | after Step 7 | 10 min |
+| 9 | Results + report (cells 5b, 5c, 6) | after Step 8 | 20 min |
+| 10 | Try the live system + admin site (7a, 7b, 7c, 8) | after Step 8 | 30 min |
+| 11 | Finish the report | after Step 9 | 1 hour |
+| 12 | Contribution statement | any time | 15 min |
+| 13 | Demo video | at the end | 1 hour |
+| 14 | Submit | at the end | 15 min |
+| 15 | Delete the data | after the course | 5 min |
+| (A) | *Optional:* own webcam spoof clips (cell 3c) | any time | 30 min |
 
-**Two folders, two rules:**
+**Every time you open the notebook, first run cells `1`, `1b` and `2`** (setup, data password, webcam helpers).
 
-| Folder | Holds | Sharing |
+### Two folders, two rules
+
+| Drive folder | Holds | Sharing |
 |---|---|---|
-| `AI Assignment 4` | code, notebook, docs, public LFW results | open source: you may share it by link |
-| `AI Assignment 4 - PRIVATE` (cell 1 creates it) | the videos (encrypted), roster, database, keys, own-data results, the filled report | **group members only**: Share → add each member's Gmail. Under *General access* it must say **Restricted**. Never "Anyone with the link". |
+| `AI Assignment 4` | code, notebook, docs, public results | public / open source is fine |
+| `AI Assignment 4 - PRIVATE` | classmates' videos (encrypted), roster, database, keys, own results, the filled report | **group members only.** Share → add each member's Gmail. *General access* must say **Restricted** |
 
-Never put videos or photos of people into the public folder. In Colab, use **Edit → Clear all outputs**
-before sharing the notebook, so no webcam image stays saved in it.
-
-## Step 1: Open the notebook
-
-1. In Drive, double-click `Attendance_Colab.ipynb` → **Open with** → **Google Colaboratory**.
-   *(If Colaboratory is not in the list: Open with → Connect more apps → search "Colaboratory" → Install.)*
-2. Run cells by clicking the ▶ button on each cell, from the top.
-3. **Every time you open the notebook**, run **cell 1** (setup), **cell 1b** (data password) and **cell 2** (webcam helpers) first.
-   - Cell 1 asks for Google Drive access → click **Connect to Google Drive** and allow.
-   - Cell 1b asks for the **group data password**. The very first time, you choose it (10+ characters, typed twice).
-     All raw videos are encrypted with it. Every member uses the same one. Tell it to members **in person**,
-     never write it in the notebook, a chat or a file. **If it is lost, the videos can't be opened any more.**
-4. **Once only:**
-   - **Cell 3**: type a teacher password (8+ characters) and press Enter. Remember it.
-   - **Cell 3b**: creates the empty data folders in `AI Assignment 4 - PRIVATE/data/own/...`.
-5. When a cell uses the webcam, the browser asks for camera permission → **Allow**.
+Never put photos or videos of people into the public folder.
 
 ---
 
-## Step 2: Paperwork (before any recording)
+## Step 0: Upload the project to Google Drive
 
-1. Open `docs/Consent_Form.docx` in Word and fill in the blanks:
-   - group number
-   - course teacher's name
-   - the **deletion date** (last day of the semester)
-   - a **contact** name and email for withdrawal
-2. Print **45 copies**: 30+ enrolled volunteers, 10 "unknown" people, and spares.
-3. Show the plan to your teacher and get approval (the assignment's week-2 milestone).
+**Do**
+1. drive.google.com → **My Drive** → if an old `AI Assignment 4` folder exists, open it, select everything and delete it. Then empty the **Bin**.
+   (Do **not** touch `AI Assignment 4 - PRIVATE` if it exists.)
+2. If the folder doesn't exist: **New → New folder** → name it exactly `AI Assignment 4`.
+3. On the laptop, open `Desktop\AI Assignment 4`, select everything **except `.venv` and `.git`**, and drag it into the Drive folder.
+4. Wait until the upload panel says everything is uploaded.
+
+**Done when:** Drive shows `Attendance_Colab.ipynb`, `config.py`, and the folders `attendance`, `evaluation`, `docs`, `models`, `report`, `results`.
+
+---
+
+## Step 1: First Colab run (passwords and folders)
+
+**Do**
+1. In Drive, double-click `Attendance_Colab.ipynb` → **Open with → Google Colaboratory**.
+   *(Not in the list? Open with → Connect more apps → search "Colaboratory" → Install.)*
+2. Run **cell 1**, then click **Connect to Google Drive** and allow.
+3. Run **cell 1b**: choose the **group data password** (10+ characters, typed twice). All classmates' videos are encrypted with it.
+   - Every group member uses the same one. Tell it **in person**, never write it in a chat, file or the notebook.
+   - **If it is lost, the videos can never be opened again.**
+4. Run **cell 2**.
+5. Run **cell 3**: choose the **teacher password** (8+ characters) for the admin website.
+6. Run **cell 3b**: creates the empty folders in `AI Assignment 4 - PRIVATE/data/own/`.
+
+**Done when:** cell 3b prints *Created AI Assignment 4 - PRIVATE/data/own/...*, and Drive shows the folder `AI Assignment 4 - PRIVATE`.
+Share that folder with your group members only (see the table above).
+
+---
+
+## Step 2: Consent forms (before any recording)
+
+**Do**
+1. Open `docs/Consent_Form.docx` in Word. Fill in: group number, teacher's name, **deletion date** (last day of the semester), a contact name and email.
+2. Print about **45 copies**: 30+ volunteers to enroll, 10 "unknown" people, spares.
+3. Show the plan to your teacher and get approval.
 4. Every volunteer reads the form, ticks the boxes they agree to, and signs.
-   - The group leader keeps the signed forms. **Never** upload or photograph them.
-   - Note who **did not** tick "spoofing tests" or "fairness details", and leave them out of Steps 6 and 7.
-5. Everyone is identified by **roll number** in file names. Never use names.
+   - The group leader keeps the paper forms. **Never** upload or photograph them.
+   - Note who did **not** tick "fairness details". They are left out of `metadata.csv` (Step 3).
+
+**Done when:** you hold 30+ signed forms of people to enroll and 10 of people who will NOT be enrolled.
 
 ---
 
-## Step 3: Phone setup
+## Step 3: `roster.csv` and `metadata.csv` (Google Sheets)
 
-- Install the **Google Drive** app on the phone you film with and log in to the account that holds the project.
-- **iPhone:** Settings → Camera → Formats → **Most Compatible**.
-- **Android:** normal video mode, 1080p, 30 fps. Turn beauty, portrait and filter modes off.
-- Film **landscape**, at face height, about **1 metre** away, with **one person per video**.
-
-**All `data/own/...` paths below are inside `AI Assignment 4 - PRIVATE`, never inside the public project folder.**
-
-**How to upload and rename from the phone:**
-Drive app → open `AI Assignment 4 - PRIVATE` → `data` → `own` → the right folder → **+** → **Upload** → pick the video.
-Then tap **⋮** next to the file → **Rename** → type the roll number (keep `.mp4` / `.mov` at the end).
-
-**Straight after every upload session (the videos are not encrypted until you do this):**
-1. In Colab run cells **1**, **1b**, then **3d**. It encrypts every new video (`.mp4` → `.mp4.enc`) and deletes the original.
-2. drive.google.com → **Bin** → **Empty bin** (the deleted originals sit there otherwise).
-3. On the phone, delete the videos from the gallery **and** from *Recently deleted*.
-   If Google Photos backs up the camera, delete them in Google Photos (and its Bin) as well.
-
----
-
-## Step 4: Record enrollment (class period 1)
-
-For **each of 30+ volunteers**, record **one 10–15 second video**:
-
-| Seconds | What the person does |
-|---|---|
-| 0–3 | Look straight at the phone, neutral face |
-| 3–6 | Slowly turn the head left, back to the centre, then right |
-| 6–9 | Chin slightly up, then slightly down |
-| 9–12 | Smile |
-| 12–15 | If they wear glasses: take them off and look straight |
-
-- Normal classroom light, not against a bright window.
-- Upload to **`data/own/enroll/`** and rename it to the roll number, e.g. `01-134231-001.mp4`.
-- The scripts take 12 frames from each video, which covers the "10+ images per person" requirement.
-
----
-
-## Step 5: Record the test sessions (different day, different places)
-
-For **every enrolled person**, record a **5–10 second** clip in each situation.
-At least 3 situations are required; do all 4 if you can:
-
-| Upload to | How to record it |
-|---|---|
-| `data/own/test/classroom/` | Person sitting at a desk, phone on a table at the front, normal lights |
-| `data/own/test/corridor/` | Person walks slowly toward the phone in the corridor |
-| `data/own/test/low_light/` | Classroom lights **off**, window light only, or the back row in the evening |
-| `data/own/test/mask/` | Wearing a mask, **or** sunglasses, **or** a cap (write down which) |
-
-- Rename each to the roll number: e.g. `data/own/test/low_light/01-134231-001.mp4`.
-- Make it imperfect on purpose (side angles, movement, uneven light). The assignment asks for that.
-- If someone's look changed since enrollment (haircut, beard, glasses), **write it down** for the report.
-
-**The 10 unknown people:** 10 people who **signed consent but are NOT enrolled**. Record one 5–10 s clip each in the classroom.
-Upload to `data/own/test/classroom/` named `unknown_01.mp4`, `unknown_02.mp4`, ... `unknown_10.mp4`.
-
----
-
-## Step 6 (optional): Record spoofs with your own webcam (group members only)
-
-**You can skip this step.** The anti-spoof model is trained on free public spoof samples (the first cell of
-section 5 downloads them), and the report uses their results. Your own clips only make it more reliable for
-*your* webcam and add an own-camera table to the report.
-
-Use **3–5 group members** who ticked "spoofing tests". Record with the **same laptop webcam you will use in the demo**,
-so the system learns that camera.
-
-### 6a. Prepare the fake faces (for each member)
-1. Take a clear, front-facing **photo** of them with the phone, in good light.
-2. **Print** it in colour on A4, with the face about 15 cm tall (a print shop or the department printer).
-3. With the phone, record a 10 s **video** of them turning their head left-right-left. You'll replay it.
-
-### 6b. Record in the notebook (cell **3c**)
-In cell 3c set `ROLL` to the member's roll number and `KIND` to one of the values below, then run it,
-click **Start recording**, and do what the line above the camera says. **Run the cell 8 times per member**
-(at least once per `KIND`; running a `KIND` again adds an extra take, nothing is overwritten, and more
-`liveness/real` takes make the texture model more reliable on a low-quality webcam).
-When holding a photo or phone, **keep your own face out of the picture**: the real face behind it would be learnt as an attack.
-
-| `KIND` | What is in front of the webcam |
-|---|---|
-| `liveness/real` | The real person, moving naturally |
-| `liveness/print` | The printed photo, held by hand. Move it a bit; flat in one take, **strongly bent** (curved) in another |
-| `liveness/screen` | The photo on the phone screen, full brightness |
-| `liveness/video` | The head-turn video from 6a, playing on the phone |
-| `challenge/real` | The real person turns **Left → centre → Right → centre → Left → centre** (their own left) |
-| `challenge/print` | The printed photo, tilted left, right, left |
-| `challenge/screen` | The phone photo, tilted left, right, left |
-| `challenge/video` | The head-turn video playing on the phone |
-
-The clips are saved straight into the private folder, already encrypted and with the right names.
-4 members × 3 attack types × about 30 samples per clip ≈ 360 spoof samples, well over the 100 required.
-
-> Only attack your own group's test accounts, never a real university system.
-
----
-
-## Step 7: Make the two small files (Google Sheets)
-
-1. Open **sheets.google.com** → blank sheet. Type:
+**Do**
+1. sheets.google.com → blank sheet. Row 1 exactly `roll_no`, `name`; one row per enrolled student:
 
    | roll_no | name |
    |---|---|
    | 01-134231-001 | Ali Khan |
-   | 01-134231-002 | Sara Ahmed |
 
-2. **File → Download → Comma-separated values (.csv)**.
-3. Upload it to `AI Assignment 4 - PRIVATE/data/own/` in Drive and rename it to exactly **`roster.csv`**.
-   Then delete the downloaded copy from the laptop's Downloads folder.
-4. Do the same for **`metadata.csv`** (only people who ticked "fairness details"; leave a cell empty if they didn't):
+2. **File → Download → Comma-separated values (.csv)**. Upload it to `AI Assignment 4 - PRIVATE/data/own/` and rename it to exactly **`roster.csv`**.
+3. Same for **`metadata.csv`**: row 1 `roll_no`, `gender`, `skin_tone`, `glasses`. Only people who ticked "fairness details"; leave a cell empty if they didn't want to say.
 
    | roll_no | gender | skin_tone | glasses |
    |---|---|---|---|
    | 01-134231-001 | M | III-IV | yes |
-   | 01-134231-002 | F | I-II | no |
 
-   `skin_tone` groups: `I-II` (light), `III-IV` (medium), `V-VI` (dark). Each person chooses their own group.
+   `skin_tone`: `I-II` (light), `III-IV` (medium), `V-VI` (dark). Each person picks their own.
+4. Delete both downloaded files from the laptop's Downloads folder.
 
----
-
-## Step 8: Run everything in the notebook (one evening, mostly waiting)
-
-Run cells **1**, **1b** and **2**, then in order:
-
-1. **Cell 4a**: enrolls everyone from the `enroll/` videos. It prints a line per person; each should say `OK`.
-   If one says `NOT ENROLLED` or `ENROLLED with only N templates`, record that person's enrollment video again
-   with better light (and a slow, full head movement), upload, run 3d, then 4a again.
-2. **Section 5, first cell**: trains the anti-spoof (texture) model and makes the spoof tables. It downloads free public spoof samples once (~2 GB, a few minutes) and adds your own spoof clips from Step 6, so it also works before you have recorded any. Run 7a again afterwards.
-3. **Section 5, second cell**: recognition results on your test sessions (a few minutes).
-4. **Section 5, third cell**: the threshold check. If it prints `OK`, go on.
-   If it says *Raise T_ACCEPT to 0.xx*:
-   - Click the **folder icon** on the left of Colab → `drive` → `MyDrive` → `AI Assignment 4` → double-click `config.py`.
-   - Change the line `T_ACCEPT = 0.45` to the printed number, then press **Ctrl + S**.
-   - Menu **Runtime → Restart session**, run cells 1, 1b and 2 again, then rerun the second and third cells of section 5.
-5. **Cell 6**: builds `AI Assignment 4 - PRIVATE/report/Report.docx` with all your results written in.
-   It is in the private folder because it shows face crops of your volunteers (error cases).
-
-> **Important:** cell 6 **overwrites** `Report.docx`. Do all the runs first.
-> Then, in Drive, right-click `AI Assignment 4 - PRIVATE/report/Report.docx` → **Make a copy** → rename it `Report_FINAL.docx`, and write only in the copy.
+**Done when:** `roster.csv` and `metadata.csv` are in `AI Assignment 4 - PRIVATE/data/own/`.
 
 ---
 
-## Step 9: Try the live system and take screenshots
+## Step 4: Record enrollment videos (class period 1)
 
-1. **Enroll your group members live** (optional, if they weren't in Step 4): cell **4b**.
-   Set `ROLL` and `NAME`, run it, and click **Capture** for each of the 12 poses shown.
-2. **Cell 7a**: set `COURSE` (e.g. `CSC-325`) and run it once (and again after enrolling someone new).
-3. **Cell 7b**: the **live camera**. Run it once and leave it running; people come in front of the camera one after another.
-   - Allow the camera when the browser asks. A box with the name appears on each face.
-   - **Adaptive (default, `LIVENESS = 'adaptive'` in 7a):** just look at the camera for about a second. No instructions.
-     After 3 frames you are marked **PRESENT** if at least 2 of them confidently match you and the anti-spoof (texture) check is confident.
-     **Only if that check is unsure** does it ask *you* to turn your head (the turn meter appears in the grey line). A real person
-     passes in a few seconds; a photo or phone screen cannot. The better the check is trained (your enrollment videos, your
-     own spoof clips), the fewer real people are asked.
-   - The result appears in red above the video: **PRESENT**, **ALREADY MARKED**, **REVIEW**, **UNKNOWN** or **SPOOF?**, with the reason after the dash.
-   - **REVIEW instead of PRESENT?** The reason says why:
-     - `image problems: blurry` / `too_dark`: more light on your face, sit closer, clean the webcam lens.
-     - `low confidence` (score 0.30-0.45): your enrollment is weak. Enroll yourself again with **4b** in the same place and light, then run 7a again.
-   - **Train the anti-spoof model before using 7b** (first cell of section 5; it works with the public samples alone, no
-     recording needed). Until it is trained there is **no** spoof protection: a photo of an enrolled student will be marked. 7a warns you.
-     Run it again after uploading your classmates' enrollment videos (they teach it what real faces of your class look like),
-     and again if you record own spoof clips (Step 6, optional but they help most for *your* webcam).
-   - **Strict mode** (`LIVENESS = 'both'` in 7a): head turns for everyone.
-     The grey line is then a turn meter (`turn 1/3 LEFT: now +0.07, need +0.18`): turn until "now" passes "need", then back to the centre.
-     If your real face gets SPOOF? there, the reason says what happened (timeout, turned the wrong way, discontinuous motion).
-   - Click **Stop** when finished. After any change to `config.py`: Restart session, then cells 1, 1b, 2, 7a.
-4. **Cell 7c** (class photo): upload a group photo; every face gets a box and a result.
-5. **Cell 8**: prints a link. Open it and log in with your Step 1 password. This is the admin website:
-   - sessions and roster
-   - "Needs manual confirmation" queue
-   - corrections
-   - CSV export
-   - delete-on-request
-   - access log
-6. *(Optional)* Screenshots of your own runs (Win + Shift + S) for the demo slides. The report already contains
-   screenshots of the interface made with public LFW photos, so you don't have to put your faces in it.
+**Phone setup:** landscape, 1080p, normal video mode (no beauty / portrait / filters). iPhone: Settings → Camera → Formats → **Most Compatible**.
+Phone at face height, about **1 metre** away, **one person per video**, normal light (not against a bright window).
+
+**Do:** for **each of 30+ volunteers**, one **10–15 second** video:
+
+| Seconds | The person |
+|---|---|
+| 0–3 | looks straight at the phone, neutral face |
+| 3–6 | slowly turns the head left, back to the centre, then right |
+| 6–9 | chin slightly up, then slightly down |
+| 9–12 | smiles |
+| 12–15 | if they wear glasses: takes them off and looks straight |
+
+**Done when:** you have one video per volunteer, and you know which video belongs to which roll number.
+(The system takes 12 frames from each video, which covers the "10+ images per person" requirement.)
 
 ---
 
-## Step 10: Finish the report (`AI Assignment 4 - PRIVATE/report/Report_FINAL.docx`)
+## Step 5: Record test videos (a different day and different places)
 
-The report **writes itself**: cell 6 turns your results into the text (executive summary, dataset description with
-recording dates and phone model from the video files, own-data results, liveness, fairness, error analysis,
-threshold check and the deploy / pilot-only decision). Page 1 is already the assignment's front page with the CLO table.
+**Do:** for **every enrolled person**, a **5–10 second** video in each situation (at least 3 situations; all 4 if you can):
 
-Download `Report_FINAL.docx` from Drive and open it in **Word** (Google Docs can break the formatting), then:
-1. **Page 1:** type the group number, all names and roll numbers on the three lines.
-2. Press Ctrl + F and search for **ACTION NEEDED**. A yellow box only appears if some data is missing
-   (for example no spoof clips, or no `metadata.csv`); it says which step to do. Do it, rerun section 5 and cell 6.
-   With all data in place there are none.
-3. Check the page count is **12–18** (Word status bar).
-4. Every member reads the whole report. In the viva anyone can be asked about any part,
-   and the numbers in it must be the ones your own runs produced.
+| Situation | How |
+|---|---|
+| `classroom` | sitting at a desk, phone on a table at the front, normal lights |
+| `corridor` | walking slowly toward the phone in the corridor |
+| `low_light` | classroom lights off (window light only), or the back row in the evening |
+| `mask` | wearing a mask, **or** sunglasses, **or** a cap |
 
----
+Plus **10 unknown people** (signed consent, NOT enrolled): one 5–10 s video each in the classroom.
+Make it imperfect on purpose: side angles, movement, uneven light (the brief asks for that).
 
-## Step 11: Contribution statement
-
-Open `docs/Individual_Contribution.docx`, edit the rows to show what each person **really** did, adjust the percentages, and get everyone to sign.
+**Done when:** every enrolled person has 3–4 test videos, and you have 10 videos of unknown people.
 
 ---
 
-## Step 12: Record the demo video (max 10 minutes)
+## Step 6: Upload, rename, encrypt (after EVERY recording day)
 
-Record the screen with **Win + G** (Xbox Game Bar) or OBS Studio while you use the notebook.
+Uploaded videos are **not encrypted** until you do this, so do it the same day.
+
+**Do**
+1. Phone: **Google Drive app** → `AI Assignment 4 - PRIVATE` → `data` → `own` → the right folder → **+ → Upload**:
+
+   | Video | Folder | Rename to (tap ⋮ → Rename) |
+   |---|---|---|
+   | enrollment | `enroll/` | `<roll_no>.mp4`, e.g. `01-134231-001.mp4` |
+   | test | `test/classroom/`, `test/corridor/`, `test/low_light/`, `test/mask/` | `<roll_no>.mp4` |
+   | unknown person | `test/classroom/` | `unknown_01.mp4` … `unknown_10.mp4` |
+
+   Keep the ending (`.mp4` / `.mov`). Never use names in file names.
+2. Colab: run cells **1, 1b, 2**, then **cell 3d**. It encrypts every new video (`.mp4` → `.mp4.enc`) and deletes the original.
+3. drive.google.com → **Bin → Empty bin** (the unencrypted originals sit there otherwise).
+4. Phone: delete the videos from the gallery **and** from *Recently deleted*. If Google Photos backs up the camera, delete them there and in its Bin too.
+
+**Done when:** cell 3d prints *Encrypted N file(s)*, the Drive folders show only `.enc` files, and the Bin and the phone are empty.
+
+---
+
+## Step 7: Enroll everyone (cell 4a)
+
+**Do:** cells 1, 1b, 2, then **cell 4a**.
+
+**Done when:** every person's line ends in `OK (N templates)`.
+- `ENROLLED with only N templates` or `NOT ENROLLED`: record that person's enrollment video again (better light, slow full head movement), do Step 6, run 4a again.
+- *roster.csv not found*: do Step 3.
+
+---
+
+## Step 8: Train the anti-spoof model (cell 5a)
+
+The anti-spoof model learns from **free public spoof samples** (downloaded automatically, about 2 GB, onto Colab's own disk, not your Drive)
+plus your classmates' **enrollment videos** as examples of real faces of your class.
+
+**Do:** cells 1, 1b, 2, then **cell 5a** (about 10 minutes; most of it is the download).
+
+**Done when:** 5a prints `texture model saved: ... threshold 0.xx`.
+- Run it **again** whenever more enrollment videos are added, or if you record own spoof clips (Step A).
+- Until 5a has run, the anti-spoof check cannot flag photos (cell 7a then shows a warning).
+
+---
+
+## Step 9: Results and report (cells 5b, 5c, 6)
+
+**Do**
+1. **Cell 5b**: recognition results on your test videos (a few minutes).
+2. **Cell 5c**: the threshold check.
+   - Prints `OK` → go on.
+   - Prints *Raise T_ACCEPT in config.py to 0.xx* → Colab's **folder icon** (left) → `drive/MyDrive/AI Assignment 4/config.py` → change `T_ACCEPT = 0.45` to that number → **Ctrl + S** → **Runtime → Restart session** → cells 1, 1b, 2 → 5b → 5c again.
+3. **Cell 6**: writes the whole report into `AI Assignment 4 - PRIVATE/report/Report.docx`.
+4. In Drive, right-click `Report.docx` → **Make a copy** → rename the copy `Report_FINAL.docx`. Only write in the copy (cell 6 overwrites `Report.docx` every time).
+
+**Done when:** `Report_FINAL.docx` exists in the private `report` folder.
+
+---
+
+## Step 10: Try the live system and the admin website
+
+**Do**
+1. **Cell 7a**: set `COURSE` (e.g. `CSC-325`), run it. Run it again after enrolling someone new or after 5a.
+2. **Cell 7b**: the live camera. Allow the camera. People come in front of it one after another.
+   - Just look at the camera for about a second → **PRESENT** (in red above the video). **No head movement, no instructions**,
+     same as 7c.
+   - If the anti-spoof check is unsure (a photo, a phone screen, sometimes a real face on a weak webcam), you are still
+     marked, the result says **PRESENT (flagged)**, and the teacher finds a *"possible photo / screen"* entry on the admin
+     site (cell 8). There the teacher keeps the mark or corrects it to absent.
+   - Want to block photos instead of flagging them? In 7a set `LIVENESS = 'adaptive'` (head-turn check only when
+     unsure) or `'both'` (head turns for everyone), and run 7a again.
+   - Click **Stop** when finished.
+3. **Cell 7c**: upload a group photo → every face gets a box and a result.
+4. **Cell 8**: open the printed link, log in with the teacher password (Step 1). Look at: sessions, the "Needs manual confirmation" queue, corrections, CSV export, Students (delete button), Access log.
+
+**Done when:** you were marked PRESENT in 7b, a photo of you on a phone gave PRESENT (flagged) and showed up in the
+admin site's "Needs manual confirmation" list.
+
+**If 7b doesn't mark you**, read the reason after the dash in the red line:
+
+| Message | What to do |
+|---|---|
+| `REVIEW ... image problems: blurry / too_dark` | more light on your face, sit closer, clean the webcam |
+| `REVIEW ... low confidence` | enroll yourself again with **cell 4b** in the same place and light, then 7a |
+| `PRESENT (flagged)` on your real face every time | fine, you are marked. Fewer flags: run 5a after uploading the enrollment videos, or record a few `liveness/real` clips (Step A) and run 5a |
+| `UNKNOWN` | you are not enrolled in this database (Step 7 or cell 4b), or 7a was not run again after enrolling |
+| asked to turn your head | 7a is set to `'adaptive'` or `'both'`; set `LIVENESS = 'flag'` and run 7a again |
+| (strict modes) `head-turn check failed: timeout` | turn further and come back to the centre; set `CHALLENGE_TIMEOUT_S` to 15 in `config.py` if needed |
+| (strict modes) `turned the wrong way` every time you turn the right way | your webcam image is mirrored: tell me and I'll flip it |
+
+After any change to `config.py`: **Runtime → Restart session**, then cells 1, 1b, 2, 7a.
+
+---
+
+## Step 11: Finish the report (`Report_FINAL.docx`)
+
+**Do**
+1. Download `Report_FINAL.docx` from Drive and open it in **Word** (Google Docs breaks the formatting).
+2. **Page 1** (the assignment's front page): type the group number, all names and roll numbers on the three lines.
+3. Ctrl + F → search **ACTION NEEDED**. A yellow box appears only if data is missing (e.g. no `metadata.csv`) and says which step to do. Do it, rerun 5b and 6, make a new copy.
+4. Check the page count is **12–18** (Word status bar).
+5. Every member reads the whole report; anyone can be asked about any part in the viva.
+
+**Done when:** no ACTION NEEDED box is left, page 1 has all names, 12–18 pages.
+
+---
+
+## Step 12: Contribution statement
+
+**Do:** open `docs/Individual_Contribution.docx`, change the rows to what each person **really** did, adjust the percentages, everyone signs.
+
+**Done when:** signed by all members.
+
+---
+
+## Step 13: Demo video (max 10 minutes)
+
+Record the screen with **Win + G** (Xbox Game Bar) or OBS Studio while using the notebook.
 
 | Time | Show |
 |---|---|
-| 0:00–1:00 | Who you are, the problem, and that it runs in Google Colab |
-| 1:00–2:00 | Enroll one member live (cell 4b) |
-| 2:00–3:30 | Cell 7b live camera (adaptive): a real person looks at the camera → PRESENT; stays → ALREADY MARKED |
-| 3:30–4:00 | Same live view, a non-enrolled person steps in → UNKNOWN |
-| 4:00–6:00 | **Live spoofing** (adaptive mode): show a printed photo and a phone photo → the system asks for head turns → the photo cannot do them → **SPOOF?**. Then a replayed video. Explain why real students are only rarely asked to turn |
-| 6:00–6:30 | Cell 7c (class photo): many faces at once |
-| 6:30–8:00 | Admin website (cell 8): confirm a review case, correct a record, export CSV, delete a student, access log |
-| 8:00–9:30 | Results in the report: EER, ROC/DET figure, APCER/BPCER table, threshold choice, recommendation |
+| 0:00–1:00 | the group, the problem, that it runs in Google Colab |
+| 1:00–2:00 | enroll one member live (cell 4b), then cell 7a |
+| 2:00–3:30 | cell 7b: a real person looks at the camera → PRESENT; stays → ALREADY MARKED |
+| 3:30–4:00 | a non-enrolled person steps in → UNKNOWN |
+| 4:00–6:00 | **live spoofing**: printed photo / phone photo / replayed video → **PRESENT (flagged)** → open the admin site: the "possible photo" entry → correct it to absent. Then set 7a to `LIVENESS = 'both'`: the same photo cannot do the head turns → **SPOOF?** |
+| 6:00–6:30 | cell 7c: class photo, many faces at once |
+| 6:30–8:00 | admin site (cell 8): confirm a review case, correct a record, export CSV, delete a student, access log |
+| 8:00–9:30 | the report: EER, ROC/DET, the spoof (APCER/BPCER) table, threshold choice, recommendation |
 
-Rehearse once. Silence notifications. Have the printed photo and the phone video ready.
+Rehearse once. Silence notifications. Have the printed photo and a phone with a photo and a video of the person ready.
 
----
-
-## Step 13: Submit
-
-In Drive, right-click the public `AI Assignment 4` folder → **Download** (Drive makes a zip). It contains no personal data.
-
-Submit:
-1. `Report_FINAL.docx` from the private folder (or a PDF of it)
-2. the code zip (it includes `README.md` and `Attendance_Colab.ipynb`)
-3. `docs/Data_Collection_Protocol.md` (dataset description) + `docs/Consent_Form.docx` (blank template)
-4. the demo video
-5. the signed `Individual_Contribution.docx`
-
-**Never submit or share** anything else from `AI Assignment 4 - PRIVATE` (raw faces, roster, database, keys).
+**Done when:** one video file, at most 10 minutes, with a live spoof attempt.
 
 ---
 
-## Step 14: After the course
+## Step 14: Submit
 
-In Drive, delete the whole `AI Assignment 4 - PRIVATE` folder, then open **Bin** → **Empty bin**, as promised on the consent form.
-If someone asks to withdraw earlier: use the **Delete data** button on the admin website (Students page), delete their videos in
-`AI Assignment 4 - PRIVATE/data/own` (the files starting with their roll number), and empty the Bin.
+**Do**
+1. Drive → right-click the public `AI Assignment 4` folder → **Download** (a zip; it contains no personal data).
+2. Hand in:
+   1. `Report_FINAL.docx` (or a PDF of it)
+   2. the code zip (includes `README.md` and `Attendance_Colab.ipynb`)
+   3. `docs/Data_Collection_Protocol.md` (dataset description) and `docs/Consent_Form.docx` (blank template)
+   4. the demo video
+   5. the signed `Individual_Contribution.docx`
+3. In GitHub Desktop: **Push** (if you publish the code).
+
+**Never hand in or share** anything else from `AI Assignment 4 - PRIVATE` (videos, roster, database, keys).
+
+---
+
+## Step 15: After the course
+
+**Do:** in Drive, delete the whole `AI Assignment 4 - PRIVATE` folder, then **Bin → Empty bin** (promised on the consent form).
+
+**If someone withdraws earlier:** admin site → **Students** → **Delete data** for that person; delete their files in
+`AI Assignment 4 - PRIVATE/data/own` (names start with their roll number); empty the Bin.
+
+---
+
+## Step A (optional): Own webcam spoof clips (cell 3c)
+
+You can skip this: the anti-spoof model already works with the public samples. Own clips make it more reliable for **your** webcam
+and add an own-camera table to the report. Only for group members who ticked "spoofing tests"; only attack your own group's accounts.
+
+**Prepare** (per member): a clear front photo printed in colour on A4 (face ~15 cm tall); the same photo on a phone; a 10 s phone video of them turning the head left-right-left.
+
+**Do:** in cell 3c set `ROLL` (roll number) and `KIND`, run it, click **Start recording**, do what the line above the camera says. Running the same `KIND` again adds a new take.
+When holding a photo or phone, **keep your own face out of the picture**.
+
+| `KIND` | In front of the webcam |
+|---|---|
+| `liveness/real` | the real person, moving naturally (record several, the most useful one) |
+| `liveness/print` | the printed photo; flat in one take, strongly bent (curved) in another |
+| `liveness/screen` | the photo on the phone, full brightness |
+| `liveness/video` | the head-turn video playing on the phone |
+| `challenge/real` | the real person: Left → centre → Right → centre → Left → centre (their own left) |
+| `challenge/print` / `challenge/screen` / `challenge/video` | the photo / phone photo / video, tilted left, right, left |
+
+Then run **5a** again (and 6 for the report).
+
+**Done when:** cell 3c printed *saved encrypted ...* for each clip, and 5a was run again.

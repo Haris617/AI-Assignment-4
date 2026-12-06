@@ -39,7 +39,8 @@ PUB = load("liveness_public.json")            # texture check on public spoof sa
 
 ATTACKS = ("print", "screen", "video")
 FUSION_KEY = {"both": "both (AND)", "texture": "texture only", "challenge": "challenge only",
-              "none": "none", "adaptive": "adaptive (step-up)"}[config.LIVENESS_MODE]
+              "none": "none", "adaptive": "adaptive (step-up)",
+              "flag": "texture only"}[config.LIVENESS_MODE]   # flag: texture decides the flag
 
 
 def final_liveness():
@@ -229,8 +230,9 @@ if LFW:
     lat = LFW["latency"]["median_ms"]
     P(f"We built a face-recognition attendance system that detects every face in a camera frame or "
       f"class photo, recognises enrolled students with an open-set matcher (unknown people are "
-      f"rejected, not forced onto the nearest student), checks liveness adaptively (a passive "
-      f"texture check, and a head-turn challenge only when that check is doubtful), and stores only "
+      f"rejected, not forced onto the nearest student), runs a passive anti-spoof check on every "
+      f"mark (doubtful marks are flagged for the teacher; a head-turn challenge is available as a "
+      f"stricter mode), and stores only "
       f"encrypted face templates. On the public LFW benchmark the "
       f"embedding model reaches an equal error rate of {pct(v['EER'], 2)} "
       f"(10-fold accuracy {pct(v['accuracy_10fold_mean'], 2)}). In an open-set test with 40 enrolled "
@@ -262,9 +264,10 @@ if PUB:
     P(f"Liveness: on public spoof samples the passive texture check alone is weak (per recording, "
       f"at the threshold that sends {pct(pv['at_stepup']['BPCER'])} of real people to a head-turn "
       f"check, " + ", ".join(f"{pct(v)} of {k} attacks" for k, v in pv["at_stepup"]["APCER"].items())
-      + " still pass), so our default is adaptive: students simply look at the camera, and only "
-        "when the texture check is doubtful are they asked to turn their head, which a photo or "
-        "screen cannot do (Sections 5.2, 6.4).")
+      + " still pass), and on our low-quality webcam in Colab (about 2.6 frames per second) the "
+        "head-turn challenge rejected real students. Our default therefore never asks for head "
+        "movement: a recognised student is marked, and a doubtful anti-spoof score puts the mark "
+        "in the teacher's review queue as a possible photo (Sections 5.2, 6.4).")
 dec, why = decision()
 P(f"Recommendation (Section 9): {dec}"
   + (" until the own-data results are in" if not OWN else "")
@@ -303,7 +306,7 @@ T(["Error", "Who is hurt", "Cost", "Design response"], [
      "of being marked absent unfairly", "Review zone + manual confirmation + appeals; never "
      "auto-mark absent from a single failed attempt"],
     ["Spoof accepted", "Institution", "High (same as false accept, but deliberate)",
-     "Texture check on every mark; head-turn challenge whenever texture is doubtful"],
+     "Texture check on every mark, doubtful marks flagged for the teacher; head-turn challenge in the stricter modes"],
     ["Bona fide rejected as spoof", "The student", "Medium", "Retry, then teacher confirmation"],
     ["Data breach", "All students", "Very high: biometrics cannot be changed like a password",
      "Embeddings only, encryption, key separation, retention, minimal data"],
@@ -336,11 +339,11 @@ P("Attacker: a student who wants a friend marked present, or an outsider after t
   "database. Assets: attendance integrity and the students' face templates. Ratings are "
   "1 (low) to 3 (high); risk = likelihood x impact.")
 T(["Attack", "Likelihood", "Impact", "Risk", "Mitigation in our system", "Residual risk"], [
-    ["Printed photo of an absent student", "3", "2", "6", "Texture check; when it is doubtful, the head-turn challenge with nose-parallax test (a flat photo cannot turn); prints that look real enough pass without it", "Low-medium"],
-    ["Photo on a phone / laptop screen", "3", "2", "6", "Texture check (moire, glare, colour gamut); when doubtful, the head-turn challenge", "Low-medium"],
-    ["Replay of a video of the student", "2", "2", "4", "Texture check; when doubtful, a random 3-step turn order (a blind replay passes with p = 1/8)", "Medium"],
+    ["Printed photo of an absent student", "3", "2", "6", "Texture check flags it for the teacher; in the stricter modes the head-turn challenge (a flat photo cannot turn)", "Medium (default) / low (strict)"],
+    ["Photo on a phone / laptop screen", "3", "2", "6", "Texture check (moire, glare, colour gamut) flags it; stricter modes add the head-turn challenge", "Medium (default) / low (strict)"],
+    ["Replay of a video of the student", "2", "2", "4", "Texture check flags it; strict mode adds a random 3-step turn order (a blind replay passes with p = 1/8)", "Medium"],
     ["Bent printed photo (curved so the eyes recede)", "2", "2", "4", "Texture check only: our simulation shows a print bent by 10 mm or more and turned 35-55 degrees can fake the nose parallax", "Medium"],
-    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Texture check; in the head-turn challenge also the motion-continuity test", "Low-medium"],
+    ["Photo swapping (pre-turned photos)", "1", "2", "2", "Texture check; in the stricter modes also the motion-continuity test", "Low-medium"],
     ["3-D mask / deepfake injection", "1", "3", "3", "Out of scope for laptop hardware; teacher review and spot checks", "Medium (accepted)"],
     ["Look-alike / twin", "1", "2", "2", "Margin rule: ambiguous matches go to review", "Low"],
     ["Enrollment fraud (someone enrols in another's name)", "1", "3", "3", "Enrollment only in front of the teacher with student ID card; consent form signed", "Low"],
@@ -483,23 +486,25 @@ P("Colour-texture analysis. Recaptured faces lose fine skin texture and gain pri
   "LBP histograms (radius 1 and 2) on the Y, Cr and Cb channels, four FFT band-energy and "
   "peak features, and six HSV saturation / brightness / glare statistics (70 features). An "
   "RBF-SVM outputs P(real). In live mode the score is averaged over the frames of the person at the camera.")
-P("Adaptive fusion (our default, LIVENESS_MODE = 'adaptive'). The student just looks at the "
-  f"camera; after {config.FREESTYLE_FRAMES} recognised frames they are marked if at least "
+P("Liveness modes and the default. Default ('flag', mark + flag): the student just looks at "
+  f"the camera; after {config.FREESTYLE_FRAMES} recognised frames they are marked if at least "
   f"{config.FREESTYLE_VOTES} are a confident ACCEPT of the same student (one blurred frame from a "
-  "weak webcam neither marks nor blocks anyone) and the texture check is confident. Only if the "
-  "texture check is doubtful is that person asked for the head-turn challenge (step-up), "
-  "instead of being rejected: a real person passes it in a few seconds, a photo or phone screen "
-  "cannot, because a flat face cannot move its nose relative to its eyes. The texture "
-  "threshold is not a fixed number: it is chosen from cross-validated data and stored with the "
-  f"model, as the strictest value that sends at most {config.TEXTURE_STEPUP_RATE:.0%} of real "
-  "people to the step-up. We arrived here in steps: the challenge for everyone (mode 'both') "
-  "was the most secure, but in Colab at about 2 frames per second it was slow, failed real "
-  "students on a low-quality webcam and annoyed users; texture alone (mode 'texture') was "
-  "convenient but, as Section 6.4 shows, lets most spoofs through when trained on other "
-  "people's cameras. Adaptive keeps the convenience for the clear cases and the geometry for "
-  "the doubtful ones. Every recognised person at the camera is checked, also one already "
-  "marked present, so a photo of a present student is not shown as already marked. Section "
-  "6.4 compares none / texture / challenge / both / adaptive.")
+  "weak webcam neither marks nor blocks anyone). The texture check runs on every mark; if it is "
+  "doubtful the student is still marked, but the mark goes into the teacher's review queue as a "
+  "'possible photo / screen'. The texture threshold is chosen from cross-validated data and "
+  f"stored with the model (the strictest value that flags at most {config.TEXTURE_STEPUP_RATE:.0%} "
+  "of real recordings). Stricter modes: 'adaptive' asks only doubtful people for one head-turn "
+  "challenge, and 'both' asks everyone; a photo or phone screen cannot pass the challenge, "
+  "because a flat face cannot move its nose relative to its eyes. We arrived at the default in "
+  "steps, from tests on a real low-quality webcam in Google Colab: at about 2.6 frames per "
+  "second a normal head turn moved so far between two frames that the photo-swap test fired "
+  "(we then made that test frame-rate-aware), the texture model trained on other people's "
+  "phones doubted every real face on our webcam, and users found the instructions annoying. "
+  "Blocking on such an uncertain check would reject real students, while not checking at all "
+  "would hide proxies; flagging keeps a human in the loop for exactly the doubtful cases. "
+  "Every recognised person at the camera is checked, also one already marked present, so a "
+  "photo of a present student is not shown as already marked. Section 6.4 compares none / "
+  "texture / challenge / both / adaptive.")
 H("5.3 Privacy by design", 2)
 for s in ["Data minimisation: only 128-d embeddings are stored. Raw enrollment images are discarded after "
           "embedding (KEEP_RAW_IMAGES = False).",
@@ -759,7 +764,7 @@ if LFW:
       "Latency per frame with one face, 640x480, laptop CPU", widths=[8, 4])
     P(f"Footprint: detector {fp['yunet']:.2f} MB + recogniser {fp['sface']:.1f} MB; one student's "
       f"encrypted templates take a few tens of KB, so a class of 50 needs well under 5 MB. Model "
-      f"and database together fit easily on a Raspberry Pi-class device. The adaptive mode decides "
+      f"and database together fit easily on a Raspberry Pi-class device. The default mode decides "
       f"after {config.FREESTYLE_FRAMES} recognised frames: about "
       f"{config.FREESTYLE_FRAMES * m['total_per_frame'] / 1000:.2f} s of computation on this laptop "
       f"with a local camera, and about 1-2 s in Google Colab, where the browser round trip limits "
@@ -883,12 +888,13 @@ T(["Setting", "Value", "Justification"], [
     ["Templates per student", f"10-{config.ENROLL_MAX_TEMPLATES}, no augmentation", "Ablation: recall saturates at 3; augmentation raised FPIR"],
     ["T_accept / T_review / margin", f"{config.T_ACCEPT} / {config.T_REVIEW} / {config.MIN_MARGIN}", "Above every LFW impostor score (1:N safety); review zone from the EER"],
     ["Quality gate", "on", "Blurred / dark / side faces go to review, never auto-accepted"],
-    ["Liveness", (f"adaptive: texture check, head turns if doubtful (threshold chosen for <= "
-                  f"{config.TEXTURE_STEPUP_RATE:.0%} step-ups); {config.FREESTYLE_VOTES} of "
+    ["Liveness", (f"mark + flag: texture check on every mark, doubtful ones to the teacher's "
+                  f"queue; {config.FREESTYLE_VOTES} of {config.FREESTYLE_FRAMES} frames ACCEPT"
+                  if config.LIVENESS_MODE == "flag" else
+                  f"adaptive: texture check, head turns if doubtful; {config.FREESTYLE_VOTES} of "
                   f"{config.FREESTYLE_FRAMES} frames ACCEPT" if config.LIVENESS_MODE == "adaptive" else
-                  f"{config.LIVENESS_MODE}: {config.CHALLENGE_STEPS}-step challenge AND texture >= "
-                  f"{config.TEXTURE_THRESHOLD}"),
-     "Convenient for clear cases, geometric check for doubtful ones; strict mode ('both') for exams (Sections 6.4, 8)"],
+                  f"{config.LIVENESS_MODE}: {config.CHALLENGE_STEPS}-step challenge AND texture"),
+     "No instructions, no real student rejected by an uncertain check; 'adaptive' / 'both' for exams (Sections 5.2, 6.4, 8)"],
     ["Retention", f"{config.TEMPLATE_RETENTION_DAYS} days templates", "One semester; consent form"],
 ], "Final configuration", widths=[4, 5, 7])
 
@@ -908,11 +914,11 @@ for lead, s in [
      "head-turn challenge is the stronger defence, but in real use it added several seconds per "
      "student, failed real students on a low-quality webcam at a low frame rate, and annoyed "
      "users. Texture alone was convenient but weak across devices (Section 6.4). We therefore "
-     "deploy the adaptive mode: no instructions for clear cases (about 1-2 s), head turns only "
-     "for doubtful ones, so the cost of security is paid by suspicious attempts, not by every "
-     "student. Prints that fool the texture check still pass, which the 'adaptive' row in "
-     "Section 6.4 quantifies. The teacher can switch to strict mode with one setting, for example "
-     "for an exam or after a proxy incident."),
+     "deploy mark + flag: no instructions and no blocking (about 1-2 s per student), and the "
+     "teacher checks the flagged marks, so the cost of security is a few clicks for suspicious "
+     "cases instead of a hurdle for every student. The price is that a good photo can be marked "
+     "until the teacher reviews the flag. The teacher can switch to 'adaptive' or 'both' with "
+     "one setting, for example for an exam or after a proxy incident."),
     ("Utility vs privacy. ", "We store embeddings, not images. The price is that changing the "
      "model (a new SFace version) requires every student to re-enrol, because old templates "
      "cannot be converted. We accept that cost because a leaked image database is permanent "

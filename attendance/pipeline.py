@@ -16,6 +16,9 @@ from attendance.matcher import ACCEPT, REVIEW, UNKNOWN, Gallery, explain
 from attendance.vision import FaceEngine, yaw_proxy
 
 
+TEXTURE_MODES = ("texture", "both", "adaptive", "flag")    # modes that compute the texture score
+
+
 class Station:
     def __init__(self, db, course, liveness_mode=config.LIVENESS_MODE):
         self.db = db
@@ -34,13 +37,26 @@ class Station:
         self.last_reason = ""          # why the last final decision was made (shown on screen)
         self.cooldown = {}             # student_id -> time; avoids repeated flags
         self.timings = []
-        if self.mode in ("texture", "both", "adaptive") and not self.texture.ready:
+        if self.mode in TEXTURE_MODES and not self.texture.ready:
             print(f"WARNING: texture liveness model not trained yet ({config.TEXTURE_MODEL}). "
                   "Texture check returns 0.5 = undecided. Run evaluation/eval_liveness.py first.")
 
     def _texture_ok(self, score):
-        # threshold stored with the trained model (chosen from its data), else config
-        return self.mode in ("none", "challenge") or score >= self.texture.threshold
+        # threshold stored with the trained model (chosen from its data), else config.
+        # In "flag" mode the texture check never blocks: doubtful marks go to the teacher.
+        return self.mode in ("none", "challenge", "flag") or score >= self.texture.threshold
+
+    def _soft_flag(self, label, d, tex):
+        """'flag' mode: a doubtful anti-spoof score does not block the mark, it is put in the
+        teacher's review queue as a possible photo / screen."""
+        if (self.mode == "flag" and label == "PRESENT" and tex is not None
+                and tex < self.texture.threshold):
+            self.last_reason = (f"marked, but flagged for the teacher: anti-spoof check unsure "
+                                f"(P(real) {tex:.2f} < {self.texture.threshold:.2f})")
+            self._flag_once(d.student_id, d.score, tex, "possible photo / screen: anti-spoof "
+                            f"check unsure (P(real) {tex:.2f}); student was marked present")
+            return "PRESENT (flagged)"
+        return label
 
     # ------------------------------------------------------------- photo mode
     def process_photo(self, frame):
@@ -50,9 +66,9 @@ class Station:
         for f in faces:
             d = self.gallery.decide(f.embedding, f.quality["ok"])
             # None = no texture check in this mode (shown as "-", never as a fake 1.00)
-            live = (self.texture.score(frame, f) if self.mode in ("texture", "both", "adaptive")
-                    else None)
-            label = self._commit(d, live, self._texture_ok(live), f.quality, photo=True)
+            live = self.texture.score(frame, f) if self.mode in TEXTURE_MODES else None
+            label = self._soft_flag(self._commit(d, live, self._texture_ok(live), f.quality,
+                                                 photo=True), d, live)
             out.append((f, d, live, label))
         self.timings.append((time.perf_counter() - t0) / max(1, len(faces)))
         return out
@@ -87,6 +103,8 @@ class Station:
 
     def _live_step(self, frame, f, d):
         """Liveness for the person at the camera.
+        flag           : freestyle (default) - never any instruction; a doubtful anti-spoof
+                         score still marks the student but flags it for the teacher
         none / texture : freestyle - decided from a few frames, no instructions
         adaptive       : freestyle; only if the texture check is doubtful, this person is
                          asked for the head-turn challenge (step-up) instead of being rejected
@@ -100,7 +118,7 @@ class Station:
             # turned (lower score, "side angle" quality). Identity is therefore decided on
             # the latest near-straight frame of the same challenge.
             self.front = (d, f.quality)
-        if self.mode in ("texture", "both", "adaptive"):
+        if self.mode in TEXTURE_MODES:
             self.tex_scores.append(self.texture.score(frame, f))
         tex = float(np.mean(self.tex_scores[-15:])) if self.tex_scores else None
         if self.challenge is None:
@@ -155,8 +173,9 @@ class Station:
             self.last_reason = (f"texture check unsure (P(real) {tex:.2f} < "
                                 f"{self.texture.threshold:.2f}) - head turns requested")
             return "LIVENESS CHECK", self.challenge.prompt
-        return self._commit(d_final, tex, self._texture_ok(tex), q_final,
-                            note=f"freestyle, {config.FREESTYLE_FRAMES} frames"), ""
+        label = self._commit(d_final, tex, self._texture_ok(tex), q_final,
+                             note=f"freestyle, {config.FREESTYLE_FRAMES} frames")
+        return self._soft_flag(label, d_final, tex), ""
 
     # ------------------------------------------------------------------ write
     def _commit(self, d, live, live_ok, quality, photo=False, note=""):

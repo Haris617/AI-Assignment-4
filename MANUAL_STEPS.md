@@ -235,6 +235,7 @@ admin site's "Needs manual confirmation" list.
 | `REVIEW ... low confidence` | enroll yourself again with **cell 4b** in the same place and light, then 7a |
 | `PRESENT (flagged)` on your real face every time | fine, you are marked. Fewer flags: run 5a after uploading the enrollment videos, or record a few `liveness/real` clips (Step A) and run 5a |
 | `UNKNOWN` | you are not enrolled in this database (Step 7 or cell 4b), or 7a was not run again after enrolling |
+| `ALREADY MARKED` straight away after restarting Colab | normal: there is one session per course per day and you were marked earlier today. To test again from zero, set `START_EMPTY = True` in 7a, run 7a once, then set it back to `False` |
 | asked to turn your head | 7a is set to `'adaptive'` or `'both'`; set `LIVENESS = 'flag'` and run 7a again |
 | (strict modes) `head-turn check failed: timeout` | turn further and come back to the centre; set `CHALLENGE_TIMEOUT_S` to 15 in `config.py` if needed |
 | (strict modes) `turned the wrong way` every time you turn the right way | your webcam image is mirrored: tell me and I'll flip it |

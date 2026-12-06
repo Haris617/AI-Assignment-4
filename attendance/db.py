@@ -271,6 +271,15 @@ class DB:
         self.log(actor, "mark", f"session {session_id} student {student_id} -> {status} ({method})")
         return True
 
+    def clear_session(self, session_id, actor):
+        """Empty one session again (all marks and review entries), e.g. to repeat a test or
+        demo on the same day. Logged in the access log."""
+        n = self.con.execute("DELETE FROM attendance WHERE session_id=?", (session_id,)).rowcount
+        self.con.execute("DELETE FROM review_queue WHERE session_id=?", (session_id,))
+        self.con.commit()
+        self.log(actor, "clear_session", f"session {session_id} ({n} marks removed)")
+        return n
+
     def flag(self, session_id, candidate_id, score, liveness, reason):
         self.con.execute("INSERT INTO review_queue(session_id, candidate_id, created_at, score, "
                          "liveness, reason) VALUES (?,?,?,?,?,?)",

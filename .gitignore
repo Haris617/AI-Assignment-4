@@ -1,0 +1,12 @@
+# Never commit or submit raw faces, the database or the encryption key
+data/
+keys/
+# own-data results (roll numbers, face crops) when ATTENDANCE_PRIVATE_DIR is not set
+results/own_summary.json
+results/liveness_own.json
+results/figures/own_*
+results/figures/liveness_texture_own_data.png
+.venv/
+__pycache__/
+*.joblib
+models/*.onnx

@@ -58,7 +58,8 @@ ENROLL_AUGMENT = False       # mirrored / darkened / low-contrast template embed
 
 # ---- Liveness ------------------------------------------------------------------
 CHALLENGE_STEPS = 3            # random head turns; blind replay passes with p = 1/8
-CHALLENGE_TIMEOUT_S = 8.0
+CHALLENGE_TIMEOUT_S = 10.0     # for the turns, counted from the first straight look
+CHALLENGE_FRONTAL = 0.10       # |yaw proxy| below this counts as "looking straight"
 CHALLENGE_YAW = 0.18           # yaw proxy needed to count a turn
 CHALLENGE_PARALLAX = 0.10      # 3-D parallax residual needed (flat photo ~0)
 CHALLENGE_MAX_JUMP = 0.15      # max per-frame face-shape change / eye distance (photo swap);

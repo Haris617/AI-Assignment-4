@@ -161,6 +161,7 @@ class ChallengeSession:
         self.jump_lm = None           # landmarks just after a large jump, not yet confirmed
         self.jump_n = 0
         self.max_parallax = 0.0
+        self.last_yaw = 0.0           # for the on-screen turn meter
         self.result = None            # None (running) | True | False
         self.reason = ""
 
@@ -175,9 +176,14 @@ class ChallengeSession:
     def update(self, face, embedding):
         if self.result is not None:
             return self.result
-        if self.use_clock and time.time() - self.started > config.CHALLENGE_TIMEOUT_S:
-            return self._finish(False, "timeout")
+        # The clock starts at the first straight look, so a slow start (finding the camera,
+        # a low frame rate) never counts against the person.
+        if self.use_clock and self.frontal is not None and \
+                time.time() - self.started > config.CHALLENGE_TIMEOUT_S:
+            return self._finish(False, f"timeout: {self.idx} of {len(self.sequence)} turns done "
+                                       f"in {config.CHALLENGE_TIMEOUT_S:.0f} s")
         yaw = yaw_proxy(face.landmarks)
+        self.last_yaw = yaw
         # continuity: a real head moves smoothly; swapping photos makes landmarks jump to a
         # new pose and stay there. A one-frame detector glitch jumps away and straight back,
         # so a jump only counts once the next frame confirms the new pose.
@@ -199,13 +205,14 @@ class ChallengeSession:
         self.jump_lm, self.jump_n = None, 0
         self.prev_lm = lm.copy()
         if self.frontal is None:
-            if abs(yaw) < 0.08:
+            if abs(yaw) < config.CHALLENGE_FRONTAL:
                 self.frontal, self.ref_emb = face.landmarks.copy(), embedding
+                self.started = time.time()
             return None
         if self.ref_emb is not None and float(self.ref_emb @ embedding) < 0.25:
             return self._finish(False, "different face during challenge")
         if self.need_center:
-            if abs(yaw) < 0.08:
+            if abs(yaw) < config.CHALLENGE_FRONTAL:
                 self.need_center = False
             return None
         want = self.sequence[self.idx]
@@ -220,7 +227,7 @@ class ChallengeSession:
                 if self.idx == len(self.sequence):
                     return self._finish(True, f"passed, parallax {self.max_parallax:.2f}")
         elif -sign * yaw >= config.CHALLENGE_YAW:
-            return self._finish(False, "turned the wrong way")
+            return self._finish(False, f"turned the wrong way (asked {want}, yaw {yaw:+.2f})")
         return None
 
     def gap(self):

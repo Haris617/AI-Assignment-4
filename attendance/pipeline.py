@@ -30,6 +30,7 @@ class Station:
         self.challenge_sid = None
         self.tex_scores = []
         self.last_seen = 0.0           # perf_counter time the last face was seen (live mode)
+        self.last_reason = ""          # why the last final decision was made (shown on screen)
         self.cooldown = {}             # student_id -> time; avoids repeated flags
         self.timings = []
         if self.mode in ("texture", "both") and not self.texture.ready:
@@ -94,22 +95,28 @@ class Station:
             return "LIVENESS CHECK", self.challenge.prompt
         ch, self.challenge = self.challenge, None
         if not res:
+            self.last_reason = f"head-turn check failed: {ch.reason}"
             self._flag_once(d.student_id, d.score, tex, f"liveness challenge failed: {ch.reason}")
             return "SPOOF?", ""
         return self._commit(d, tex, self._texture_ok(tex), f.quality, note=ch.reason), ""
 
     # ------------------------------------------------------------------ write
     def _commit(self, d, live, live_ok, quality, photo=False, note=""):
+        """Final decision for one face. self.last_reason says why, for the screen."""
+        self.last_reason = note
         if d.status == UNKNOWN:
+            self.last_reason = d.reason
             return "UNKNOWN"
         if d.student_id in self.marked:
             if d.status == ACCEPT:
                 return "ALREADY MARKED"
             # a low-confidence look-alike of someone already present: could be an impostor
-            self._flag_once(d.student_id, d.score, live,
-                            "low-confidence match to a student who is already marked present")
+            self.last_reason = "low-confidence match to a student who is already marked present"
+            self._flag_once(d.student_id, d.score, live, self.last_reason)
             return "REVIEW"
         if not live_ok:
+            self.last_reason = (f"texture check failed: P(real) {live:.2f} < "
+                                f"{config.TEXTURE_THRESHOLD:.2f}")
             self._flag_once(d.student_id, d.score, live, f"texture liveness low ({live:.2f})")
             return "SPOOF?"
         if d.status == ACCEPT:
@@ -117,7 +124,8 @@ class Station:
                          ("photo mode; " if photo else "") + note)
             self.marked.add(d.student_id)
             return "PRESENT"
-        self._flag_once(d.student_id, d.score, live, explain(d, quality))
+        self.last_reason = explain(d, quality)
+        self._flag_once(d.student_id, d.score, live, self.last_reason)
         return "REVIEW"
 
     def _flag_once(self, sid, score, live, reason):

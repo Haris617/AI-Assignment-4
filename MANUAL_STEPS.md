@@ -210,8 +210,15 @@ Run cells **1**, **1b** and **2**, then in order:
      check is active: it stops flat photos and phone screens, but a printed photo that is strongly **bent** can fake depth,
      and only the texture model catches that.
    - Click **Stop** when finished.
-   - **Check the direction:** if "YOUR LEFT" only passes when you turn right, tell me and I'll flip it.
-   - Real people keep failing? Lower `CHALLENGE_YAW` in `config.py` (0.18 → 0.15), or give more time with `CHALLENGE_TIMEOUT_S` (8 → 12). A photo passes? Raise `CHALLENGE_PARALLAX` (0.10 → 0.13). After a change: Restart session, then cells 1, 1b, 2, 7a.
+   - **The grey status line is a turn meter**, e.g. `turn 1/3 LEFT: now +0.07, need +0.18`. Turn until "now" passes
+     "need", then come back to the centre. The 10 s timer only starts once you have looked straight.
+   - **If your real face gets SPOOF?**, the red line says why, after the dash. What to do:
+     - `timeout: 1 of 3 turns done`: turn further or faster, or set `CHALLENGE_TIMEOUT_S` to 15 and/or `CHALLENGE_YAW` to 0.15 in `config.py`.
+     - `turned the wrong way (asked LEFT, yaw -0.25)`: if this happens every time you turn the way you're asked, the webcam image is mirrored. Tell me and I'll flip it.
+     - `discontinuous motion`: turn smoothly, not in one jerk (Colab only processes a few frames per second).
+     - `texture check failed: P(real) 0.31`: the texture model was trained on too little data. Record more `liveness/real` clips (several people, the same webcam) and rerun the first cell of section 5.
+     - After any change to `config.py`: Restart session, then cells 1, 1b, 2, 7a.
+   - Stuck on "Look straight at the camera"? The meter shows `now` vs `need within +/-0.10`. Put the webcam straight in front of you at eye height.
 4. **Class photo** cell: upload a group photo; every face gets a box and a result.
 5. **Cell 8**: prints a link. Open it and log in with your Step 1 password. This is the admin website:
    - sessions and roster

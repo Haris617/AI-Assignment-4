@@ -687,8 +687,9 @@ if LFW:
       f"encrypted templates take a few tens of KB, so a class of 50 needs well under 5 MB. Model "
       f"and database together fit easily on a Raspberry Pi-class device. The challenge-response "
       f"takes 3-6 s of the student's time; that, not computation, dominates entry time "
-      f"(Section 8). It is capped at {config.CHALLENGE_TIMEOUT_S:.0f} s, after which the attempt "
-      f"is flagged for the teacher. Texture-only mode decides after 5 frames, well under a "
+      f"(Section 8). The turns must be done within {config.CHALLENGE_TIMEOUT_S:.0f} s of the "
+      f"first straight look (a slow start does not count), after which the attempt is flagged "
+      f"for the teacher. Texture-only mode decides after 5 frames, well under a "
       f"second. In Google Colab the browser round trip limits the live view to about 4-8 frames "
       f"per second, which is still enough for the head-turn check; a local camera runs at the "
       f"camera's frame rate.")

@@ -265,8 +265,8 @@ if OWN:
 if PUB:
     pv = PUB["texture"]["per_video"]
     P(f"Liveness: on public spoof samples the passive texture check alone is weak (per recording, "
-      f"at the threshold that sends {pct(pv['at_stepup']['BPCER'])} of real people to a head-turn "
-      f"check, " + ", ".join(f"{pct(v)} of {k} attacks" for k, v in pv["at_stepup"]["APCER"].items())
+      f"at the threshold that sends {pct(pv['at_stepup']['BPCER'])} of real people to the teacher's "
+      f"review, " + ", ".join(f"{pct(v)} of {k} attacks" for k, v in pv["at_stepup"]["APCER"].items())
       + " still pass), and on our low-quality webcam in Colab (about 2.6 frames per second) the "
         "head-turn challenge rejected real students. Our default therefore never asks for head "
         "movement: a recognised student is marked, and a doubtful anti-spoof score puts the mark "
@@ -678,8 +678,8 @@ if PUB:
       f"; {pt['n_recordings']} recordings). 'video' are faces replayed on a phone or tablet "
       f"screen. Folds never share a subject. Per recording means the mean P(real) over its frames, "
       f"as the live check averages over a person's frames. The result is sobering: at the "
-      f"threshold that sends at most {pv['stepup_target']:.0%} of real people to the head-turn "
-      f"step-up, {pct(pv['at_stepup']['APCER'].get('print'))} of printed photos and "
+      f"threshold that sends at most {pv['stepup_target']:.0%} of real people to the teacher's "
+      f"review, {pct(pv['at_stepup']['APCER'].get('print'))} of printed photos and "
       f"{pct(pv['at_stepup']['APCER'].get('video'))} of screen replays would still pass on texture "
       f"alone. We compared five classifiers (RBF-SVM, logistic regression, random forest, extra "
       f"trees, gradient boosting) and richer 59-bin colour-LBP features: all reached a per-recording "
@@ -687,15 +687,45 @@ if PUB:
       f"texture features across devices. Two further caveats: these clips come from many phones, "
       f"not our webcam; and the real faces and screen replays show different populations, so a "
       f"colour model may partly learn skin tone. This is why the texture check alone never "
-      f"rejects anyone in our default mode: a doubtful score only triggers the head-turn step-up "
-      f"(Section 5.2), which a photo or screen cannot pass.")
+      f"rejects anyone in our default mode: a doubtful score marks the student but flags the mark "
+      f"for the teacher, and the stricter modes add the head-turn challenge (Section 5.2), which a "
+      f"photo or screen cannot pass.")
     F(FIG / "liveness_texture_public.png", "Texture liveness per recording against the threshold (public samples).", 13)
 if LIV and "enrollment_bias_check" in LIV:
     bc = LIV["enrollment_bias_check"]
     P(f"Bias check on our own population: a texture model trained only on the public samples "
       f"would send {pct(bc['share_flagged'])} of our {bc['n_people']} enrolled classmates (scored on "
-      f"their enrollment videos) to the head-turn step-up (median P(real) {bc['median_p_real']:.2f}). "
-      f"The deployed model therefore also learns from our enrollment videos as real faces.")
+      f"their enrollment images) to the teacher's review (median P(real) {bc['median_p_real']:.2f}). "
+      f"The deployed model therefore also learns from our enrollment images as real faces.")
+if LIV and "combined" in LIV:
+    cb = LIV["combined"]
+    cv = cb["per_video"]
+    att = [a for a in ATTACKS if a in cv["at_0.5"]["APCER"]]
+    thr = LIV.get("deployed_threshold", cv["stepup_threshold"])
+    rows = [["Per frame, threshold 0.50", pct(cb["at_0.5"]["BPCER"])] +
+            [pct(cb["at_0.5"]["APCER"][a]) for a in att],
+            ["Per recording, threshold 0.50", pct(cv["at_0.5"]["BPCER"])] +
+            [pct(cv["at_0.5"]["APCER"][a]) for a in att],
+            [f"Per recording, deployed threshold {thr:.2f}", pct(cv["at_stepup"]["BPCER"])] +
+            [pct(cv["at_stepup"]["APCER"][a]) for a in att]]
+    T(["Deployed texture model", "BPCER"] + [f"APCER {a}" for a in att], rows,
+      "Deployed liveness model: public samples + our class (subject-disjoint cross-validation)",
+      widths=[6.4, 2.6] + [2.8] * len(att))
+    P(f"Deployed model. The model used in the live check is trained on the public samples together "
+      f"with our own recordings and enrollment images ({cb['n_samples']} face frames, "
+      f"{cb['n_recordings']} recordings, {cb['n_subjects']} subjects; {cv['n_real']} real and "
+      f"{cv['n_attack']} attack recordings in the per-recording evaluation). At the deployed "
+      f"threshold {thr:.2f} it flags {pct(cv['at_stepup']['BPCER'])} of real recordings for the "
+      f"teacher (BPCER) and lets "
+      + " and ".join(f"{pct(cv['at_stepup']['APCER'][a])} of {a} attacks" for a in att)
+      + f" through unflagged (worst-case APCER {pct(cv['at_stepup']['APCER_max'])}, ACER "
+      f"{pct(cv['at_stepup']['ACER'])})."
+      + (f" Compared with the public-only model (APCER {pct(PUB['texture']['per_video']['at_stepup']['APCER_max'])}, "
+         f"BPCER {pct(PUB['texture']['per_video']['at_stepup']['BPCER'])}), adding our class changes the "
+         f"worst-case APCER by {(cv['at_stepup']['APCER_max'] - PUB['texture']['per_video']['at_stepup']['APCER_max']) * 100:+.1f} "
+         f"points and BPCER by {(cv['at_stepup']['BPCER'] - PUB['texture']['per_video']['at_stepup']['BPCER']) * 100:+.1f} points."
+         if PUB else "")
+      + " In strict mode the head-turn challenge stops the remaining photos, as shown in the demo video.")
 if LIV and "texture" in LIV:
     tx = LIV["texture"]
     tv = tx["per_video"]

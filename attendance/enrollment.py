@@ -46,10 +46,17 @@ def video_frames(path, k):
     return frames
 
 
+MAX_IMAGE_SIDE = 1600      # phone photos (4000 px, 12 MB) are shrunk: faces stay large, memory stays low
+
+
 def read_image(path):
     import cv2
     with raw_open(path) as local:
-        return cv2.imread(str(local))
+        img = cv2.imread(str(local))
+    if img is not None and max(img.shape[:2]) > MAX_IMAGE_SIDE:
+        s = MAX_IMAGE_SIDE / max(img.shape[:2])
+        img = cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    return img
 
 
 def read_media(folder, per_video=12):

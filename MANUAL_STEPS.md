@@ -2,7 +2,8 @@
 
 The code, the anti-spoof model setup, the public results and the report text are **done**.
 What is left needs real people: consent forms, recording your classmates, running the notebook, and the demo.
-Everything runs in **Google Colab** (notebook `Attendance_Colab.ipynb`). Your laptop is only for uploading once and recording the demo.
+Everything runs in **Google Colab**. Open the notebook with this link (it loads the newest code from GitHub, nothing to upload):
+**https://colab.research.google.com/github/Haris617/AI-Assignment-4/blob/main/Attendance_Colab.ipynb**
 
 Each step says **Do** (what you do) and **Done when** (how you know it worked).
 
@@ -12,7 +13,7 @@ Each step says **Do** (what you do) and **Done when** (how you know it worked).
 
 | Step | What | When | Time |
 |---|---|---|---|
-| 0 | Upload the project to Google Drive | once, first | 10 min |
+| 0 | Open the notebook from GitHub | every time | 1 min |
 | 1 | First Colab run: passwords and folders | once | 10 min |
 | 2 | Consent forms | before any recording | 1–2 days |
 | 3 | `roster.csv` and `metadata.csv` | before Step 7 | 20 min |
@@ -36,31 +37,28 @@ Each step says **Do** (what you do) and **Done when** (how you know it worked).
 
 | Drive folder | Holds | Sharing |
 |---|---|---|
-| `AI Assignment 4` | code, notebook, docs, public results | public / open source is fine |
+| `AI Assignment 4` (old upload of the code) | not needed any more: the notebook loads the code from GitHub | delete it, or leave it |
 | `AI Assignment 4 - PRIVATE` | classmates' videos (encrypted), roster, database, keys, own results, the filled report | **group members only.** Share → add each member's Gmail. *General access* must say **Restricted** |
 
-Never put photos or videos of people into the public folder.
+Never put photos or videos of people anywhere else, and never send the PRIVATE folder's link to anyone outside the group.
 
 ---
 
-## Step 0: Upload the project to Google Drive
+## Step 0: Open the notebook
 
 **Do**
-1. drive.google.com → **My Drive** → if an old `AI Assignment 4` folder exists, open it, select everything and delete it. Then empty the **Bin**.
-   (Do **not** touch `AI Assignment 4 - PRIVATE` if it exists.)
-2. If the folder doesn't exist: **New → New folder** → name it exactly `AI Assignment 4`.
-3. On the laptop, open `Desktop\AI Assignment 4`, select everything **except `.venv` and `.git`**, and drag it into the Drive folder.
-4. Wait until the upload panel says everything is uploaded.
+1. Open **https://colab.research.google.com/github/Haris617/AI-Assignment-4/blob/main/Attendance_Colab.ipynb** (bookmark it).
+2. Signed in with the Google account that owns `AI Assignment 4 - PRIVATE`.
+3. Optional: **File → Save a copy in Drive** if you want your own copy; the link above always has the newest code.
 
-**Done when:** Drive shows `Attendance_Colab.ipynb`, `config.py`, and the folders `attendance`, `evaluation`, `docs`, `models`, `report`, `results`.
+**Done when:** Colab shows *Face-Recognition Attendance - Google Colab*. Cell 1 downloads the code from GitHub each session.
 
 ---
 
 ## Step 1: First Colab run (passwords and folders)
 
 **Do**
-1. In Drive, double-click `Attendance_Colab.ipynb` → **Open with → Google Colaboratory**.
-   *(Not in the list? Open with → Connect more apps → search "Colaboratory" → Install.)*
+1. Open the notebook (Step 0).
 2. Run **cell 1**, then click **Connect to Google Drive** and allow.
 3. Run **cell 1b**: choose the **group data password** (10+ characters, typed twice). All classmates' videos are encrypted with it.
    - Every group member uses the same one. Tell it **in person**, never write it in a chat, file or the notebook.
@@ -197,10 +195,13 @@ plus your classmates' **enrollment videos** as examples of real faces of your cl
 ## Step 9: Results and report (cells 5b, 5c, 6)
 
 **Do**
-1. **Cell 5b**: recognition results on your test videos (a few minutes).
+1. **Cell 5b**: recognition results (a few minutes). If `test/` is still empty, it says so and uses a
+   *same-session holdout* instead: some of each person's enrollment photos are kept back as test photos and every
+   4th person acts as a stranger. The report says this openly; real test photos (Step 5) give better marks.
 2. **Cell 5c**: the threshold check.
    - Prints `OK` → go on.
-   - Prints *Raise T_ACCEPT in config.py to 0.xx* → Colab's **folder icon** (left) → `drive/MyDrive/AI Assignment 4/config.py` → change `T_ACCEPT = 0.45` to that number → **Ctrl + S** → **Runtime → Restart session** → cells 1, 1b, 2 → 5b → 5c again.
+   - Prints *T_ACCEPT raised to 0.xx and saved* → run **5b** and **5c** again (it is saved in the PRIVATE folder,
+     nothing to edit). Before using 7a: **Runtime → Restart session**, cells 1, 1b, 2.
 3. **Cell 6**: writes the whole report into `AI Assignment 4 - PRIVATE/report/Report.docx`.
 4. In Drive, right-click `Report.docx` → **Make a copy** → rename the copy `Report_FINAL.docx`. Only write in the copy (cell 6 overwrites `Report.docx` every time).
 
@@ -289,14 +290,13 @@ Rehearse once. Silence notifications. Have the printed photo and a phone with a 
 ## Step 14: Submit
 
 **Do**
-1. Drive → right-click the public `AI Assignment 4` folder → **Download** (a zip; it contains no personal data).
-2. Hand in:
-   1. `Report_FINAL.docx` (or a PDF of it)
-   2. the code zip (includes `README.md` and `Attendance_Colab.ipynb`)
-   3. `docs/Data_Collection_Protocol.md` (dataset description) and `docs/Consent_Form.docx` (blank template)
-   4. the demo video
-   5. the signed `Individual_Contribution.docx`
-3. In GitHub Desktop: **Push** (if you publish the code).
+1. Everything is collected in the folder **`Desktop\AI Assignment 4 - LMS Submission`**. Already in it:
+   `2_Code.zip`, `3_Dataset_Description.docx`, `3_Consent_Form.docx` (blank template), `5_Individual_Contribution.docx`.
+2. Add the two files only you can make:
+   - `1_Report.pdf`: open `Report_FINAL.docx` in Word → **File → Save As → PDF**
+   - `4_Demo_Video.mp4`: the demo video (Step 13)
+3. Fill in and sign `5_Individual_Contribution.docx`.
+4. Upload all six files to LMS.
 
 **Never hand in or share** anything else from `AI Assignment 4 - PRIVATE` (videos, roster, database, keys).
 

@@ -34,6 +34,7 @@ def load(name, private=False):
 LFW = load("lfw_summary.json")
 SYN = load("liveness_simulation.json")
 OWN = load("own_summary.json", private=True)
+HOLDOUT = bool(OWN) and OWN.get("protocol") == "holdout"   # no separate test sessions recorded
 LIV = load("liveness_own.json", private=True)
 PUB = load("liveness_public.json")            # texture check on public spoof samples
 
@@ -246,7 +247,9 @@ if LFW:
 if OWN:
     ov, oi = OWN["verification"], OWN["identification"]
     s = (f"On our own class data ({OWN['n_enrolled']} enrolled students, {OWN['n_unknown_people']} "
-         f"never-enrolled people, {len(OWN['per_condition'])} test conditions) the EER is "
+         + (f"held-out classmates as strangers, same-session holdout of the enrollment photos, so "
+            f"optimistic) the EER is " if HOLDOUT else
+            f"never-enrolled people, {len(OWN['per_condition'])} test conditions) the EER is ") +
          f"{pct(ov['EER'], 2)}; at the operating point {pct(oi['recall'])} of genuine probes are "
          f"auto-marked and {pct(oi['fpir'], 2)} of strangers are accepted.")
     fl = final_liveness()
@@ -375,19 +378,33 @@ if LFW:
       f"identification protocol: {pr['enrolled_identities']} identities enrolled with 10 images "
       f"each, {pr['known_probes']} probe images of those identities, and {pr['unknown_probes']} "
       f"probes of {pr['unknown_identities']} people who were never enrolled.")
-P("Own class dataset: consenting volunteers from our class, recorded with the protocol in "
-  "docs/Data_Collection_Protocol.md. Each enrolled student gave one 10-15 s phone video (straight, "
-  "left / right, up / down, smile, glasses on and off), from which 12 frames are taken; each test "
-  "session is a 5-10 s video per person (8 frames) on a different day and place from enrollment; "
-  "the spoof and challenge clips were recorded with the laptop webcam used in the demo.")
+if HOLDOUT:
+    P("Own class dataset: consenting volunteers from our class, following the protocol in "
+      "docs/Data_Collection_Protocol.md. Each student gave a set of phone photos (straight, slight "
+      "left / right, different expressions). Separate test sessions on another day were not "
+      "recorded, so the own-data evaluation uses a same-session holdout: every fourth student (in "
+      "roll-number order) is left out of the gallery and acts as a never-enrolled stranger, and "
+      "every other student enrolls with two of every three photos and is tested on the third. "
+      "Probes and templates come from the same day, light and camera, so the own-data numbers are "
+      "an optimistic upper bound; the LFW results (unconstrained photos) and the synthetic "
+      "conditions in Section 6.5 are the conservative estimate.")
+else:
+    P("Own class dataset: consenting volunteers from our class, recorded with the protocol in "
+      "docs/Data_Collection_Protocol.md. Each enrolled student gave one 10-15 s phone video (straight, "
+      "left / right, up / down, smile, glasses on and off), from which 12 frames are taken; each test "
+      "session is a 5-10 s video per person (8 frames) on a different day and place from enrollment; "
+      "the spoof and challenge clips were recorded with the laptop webcam used in the demo.")
 PENDING = "pending: recorded data"
 own_rows = [["Enrolled identities", "30-50", OWN["n_enrolled"] if OWN else PENDING],
             ["Enrollment images per identity (after cleaning)", ">= 10",
              f"{OWN['enrollment_kept_mean']:.1f} on average" if OWN and "enrollment_kept_mean" in OWN
              else PENDING],
             ["Test sessions (classroom, corridor, low light, occlusion)", ">= 3",
-             ", ".join(OWN["per_condition"]) if OWN else PENDING],
-            ["Unknown / impostor persons", "10", OWN["n_unknown_people"] if OWN else PENDING],
+             ("none: same-session holdout (see text)" if HOLDOUT else ", ".join(OWN["per_condition"]))
+             if OWN else PENDING],
+            ["Unknown / impostor persons", "10",
+             (f"{OWN['n_unknown_people']} held-out classmates" if HOLDOUT else OWN["n_unknown_people"])
+             if OWN else PENDING],
             ["Spoof samples (print, screen, video)", ">= 100",
              "; ".join(([f"own webcam: {sum(LIV['texture']['n_attacks'].values())} face frames ("
                          + ", ".join(f"{k} {v}" for k, v in LIV['texture']['n_attacks'].items()) + ")"]
@@ -586,7 +603,8 @@ if LFW:
 if OWN:
     oi, oq = OWN["identification"], OWN["identification_with_quality_gate"]
     P(f"Own class data ({oi['n_known_probes']} probes of enrolled students, {oi['n_unknown_probes']} "
-      f"of {OWN['n_unknown_people']} never-enrolled people): precision {pct(oi['precision'])}, recall "
+      f"of {OWN['n_unknown_people']} " + ("held-out classmates" if HOLDOUT else "never-enrolled people")
+      + f"): precision {pct(oi['precision'])}, recall "
       f"{pct(oi['recall'])}, F1 {oi['f1']:.3f}, wrong student {pct(oi['misidentification_rate'], 2)}, "
       f"FPIR {pct(oi['fpir'], 2)}; {pct(oi['review_rate_known'])} of genuine and "
       f"{pct(oi['review_rate_unknown'])} of stranger probes go to review. With the quality gate on "

@@ -9,8 +9,8 @@ CSV export and deletion on request.
 |---|---|
 | Detection | YuNet (OpenCV Zoo, CNN, 0.2 MB), handles many faces per frame |
 | Recognition | SFace embeddings (OpenCV Zoo, 128-d, 39 MB) + **our** open-set matcher (hybrid centroid/top-2 score, three-zone ACCEPT / REVIEW / UNKNOWN with a margin rule and a quality gate) |
-| Liveness A | Random head-turn challenge + 3-D nose-parallax test + motion-continuity test (multi-frame) |
-| Liveness B | Colour-texture analysis: LBP on Y/Cr/Cb + FFT moire features + HSV glare features with an RBF-SVM |
+| Liveness (default) | Colour-texture analysis: LBP on Y/Cr/Cb + FFT moire features + HSV glare features with an RBF-SVM. No head movement needed: a doubtful score still marks the student but flags it for the teacher |
+| Liveness (strict, optional) | Random head-turn challenge + 3-D nose-parallax test + motion-continuity test (multi-frame) |
 | Storage | SQLite. Embeddings only, Fernet-encrypted, key kept outside the DB. Access log, retention purge, delete on request |
 | Interface | OpenCV kiosk (live camera / class photo / video) + Flask admin web app |
 
@@ -18,8 +18,9 @@ Tested on an Intel Core i5-1145G7 (4C/8T, 2.6 GHz), 32 GB RAM, Windows 11, no GP
 
 ## 0. Google Colab (recommended)
 
-Upload this folder (without `.venv`) to Google Drive -> My Drive, open `Attendance_Colab.ipynb`
-in Colab and run the cells top to bottom. It covers setup, enrollment, the experiments, the
+Open the notebook straight from GitHub (nothing to upload; cell 1 downloads the code):
+https://colab.research.google.com/github/Haris617/AI-Assignment-4/blob/main/Attendance_Colab.ipynb
+and run the cells top to bottom. It covers setup, enrollment, the experiments, the
 report, the live webcam attendance/spoofing check and the admin website. The notebook keeps
 all personal data in a second, private Drive folder (`My Drive/AI Assignment 4 - PRIVATE`), so
 this project folder can be shared as open source. The sections below are the same steps on a

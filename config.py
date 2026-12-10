@@ -44,6 +44,11 @@ MAX_ABS_YAW = 0.35           # |yaw proxy| above this -> "side angle"
 #  * T_REVIEW is at the EER point (0.303).  Re-tune both on class data.
 T_ACCEPT = 0.45
 T_REVIEW = 0.30
+# Notebook cell 5c raises T_ACCEPT for your class if needed and stores it in the private
+# folder (settings.json), so it survives Colab restarts without editing this file.
+if (PRIVATE_DIR / "settings.json").exists():
+    import json as _json
+    T_ACCEPT = float(_json.loads((PRIVATE_DIR / "settings.json").read_text()).get("T_ACCEPT", T_ACCEPT))
 MIN_MARGIN = 0.06            # best minus second-best identity score
 MATCH_STRATEGY = "hybrid"    # "centroid" | "max" | "hybrid"  (ablation in eval)
 

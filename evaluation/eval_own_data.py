@@ -70,6 +70,25 @@ def recording_info(root):
     return info
 
 
+def holdout_split(sets):
+    """Fallback when no test sessions were recorded yet: every 4th person (in roll-number
+    order) is held out completely and acts as a never-enrolled stranger; everyone else
+    enrolls with 2 of every 3 images and is tested on the third. Same session, so the
+    result is optimistic - the report says so."""
+    sets = sorted(sets, key=lambda x: x[0])
+    unknown = {p for k, (p, _) in enumerate(sets) if len(sets) >= 4 and k % 4 == 3}
+    enroll, test = [], []
+    for p, frames in sets:
+        if p in unknown:
+            test.append(("holdout", f"unknown_{p}", frames))
+        elif len(frames) >= 6:
+            enroll.append((p, [f for k, f in enumerate(frames) if k % 3 != 2]))
+            test.append(("holdout", p, [f for k, f in enumerate(frames) if k % 3 == 2]))
+        else:
+            enroll.append((p, frames))
+    return enroll, test, unknown
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(config.DATA_DIR / "own"))
@@ -78,9 +97,22 @@ def main():
     warn_unencrypted(root)
     emb = Embedder()
 
+    # ---- test sessions, or (none recorded yet) a same-session holdout of the enrollment images
+    enroll_sets = [(p, f) for p, f in people_in(root / "enroll") if f]
+    tdir = root / "test"
+    test_sets = [(c.name, person, frames)
+                 for c in (sorted(x for x in tdir.iterdir() if x.is_dir()) if tdir.exists() else [])
+                 for person, frames in people_in(c, per_video=8) if frames]
+    protocol, held_out = "test_sessions", set()
+    if not test_sets:
+        protocol = "holdout"
+        enroll_sets, test_sets, held_out = holdout_split(enroll_sets)
+        print(f"No test sessions in {tdir} yet: using a same-session holdout of the enrollment "
+              f"images ({len(held_out)} people held out as strangers).")
+
     # ---- gallery from enrollment folders (same cleaning as the real system)
     items, enroll_report = [], {}
-    for person, frames in people_in(root / "enroll"):
+    for person, frames in enroll_sets:
         E, rep = select_templates(emb.engine, frames)
         enroll_report[person] = rep
         if len(E):
@@ -95,15 +127,14 @@ def main():
 
     # ---- probes
     probes = []          # (condition, person, true_id_or_None, info, thumbnail)
-    for cdir in sorted(x for x in (root / "test").iterdir() if x.is_dir()):
-        for person, frames in people_in(cdir, per_video=8):
-            true = person if person in enrolled else None
-            for img in frames:
-                probes.append((cdir.name, person, true, emb.embed_image(img),
-                               cv2.resize(img, (180, 180))))
+    for cond, person, frames in test_sets:
+        true = person if person in enrolled else None
+        for img in frames:
+            probes.append((cond, person, true, emb.embed_image(img), cv2.resize(img, (180, 180))))
     P = [(t, i) for _, _, t, i, _ in probes]
 
-    out = {"enrollment": enroll_report, "n_enrolled": len(g), "n_probes": len(P),
+    out = {"protocol": protocol, "n_held_out_people": len(held_out),
+           "enrollment": enroll_report, "n_enrolled": len(g), "n_probes": len(P),
            "n_unknown_people": len({p for _, p, t, _, _ in probes if t is None}),
            "failure_to_acquire": sum(1 for _, i in P if i is None) / max(1, len(P))}
 

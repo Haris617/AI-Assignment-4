@@ -203,6 +203,8 @@ plus your classmates' **enrollment videos** as examples of real faces of your cl
    - Prints *T_ACCEPT raised to 0.xx and saved* → run **5b** and **5c** again (it is saved in the PRIVATE folder,
      nothing to edit). Before using 7a: **Runtime → Restart session**, cells 1, 1b, 2.
 3. **Cell 6**: writes the whole report into `AI Assignment 4 - PRIVATE/report/Report.docx`.
+   For the copy you hand in, set `FINAL = True` in cell 6 and run it again: gaps in the data become
+   honest limitation sentences instead of yellow ACTION NEEDED boxes.
 4. In Drive, right-click `Report.docx` → **Make a copy** → rename the copy `Report_FINAL.docx`. Only write in the copy (cell 6 overwrites `Report.docx` every time).
 
 **Done when:** `Report_FINAL.docx` exists in the private `report` folder.

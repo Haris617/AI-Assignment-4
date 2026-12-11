@@ -7,6 +7,7 @@ data show a yellow [ACTION NEEDED] note until own_summary.json / liveness_own.js
 (in config.PRIVATE_RESULTS_DIR); run the evaluation scripts, then rebuild.
 The report is saved to config.REPORT_PATH (the private folder in Colab).
 """
+import os
 import json
 import sys
 from pathlib import Path
@@ -125,7 +126,16 @@ def B(text, lead=None):
     p.add_run(text)
 
 
-def TODO(text):
+FINAL = os.environ.get("REPORT_FINAL") == "1"   # submission copy: no yellow boxes
+
+
+def TODO(text, final=None):
+    """A gap in the data. Working copy: a yellow ACTION NEEDED box saying what to do.
+    Final copy (REPORT_FINAL=1): the honest limitation sentence `final`, or nothing."""
+    if FINAL:
+        if final:
+            P(final)
+        return
     p = doc.add_paragraph()
     r = p.add_run("[ACTION NEEDED] " + text)
     r.font.highlight_color = WD_COLOR_INDEX.YELLOW
@@ -388,17 +398,28 @@ if HOLDOUT:
       "Probes and templates come from the same day, light and camera, so the own-data numbers are "
       "an optimistic upper bound; the LFW results (unconstrained photos) and the synthetic "
       "conditions in Section 6.5 are the conservative estimate.")
+elif FINAL and not OWN:
+    n_own = (LIV or {}).get("enrollment_bias_check", {}).get("n_people")
+    P("Own class dataset: consenting volunteers from our class, following the protocol in "
+      "docs/Data_Collection_Protocol.md. "
+      + (f"{n_own} students " if n_own else "Our volunteers ")
+      + "gave a set of phone photos each (straight, slight left / right, different expressions), "
+      "stored encrypted in a private folder; a real-face clip was recorded with the laptop webcam "
+      "used in the demo. Separate test sessions on another day and never-enrolled volunteers were "
+      "not recorded in time; Table 5 shows what we collected against the minimums.")
 else:
     P("Own class dataset: consenting volunteers from our class, recorded with the protocol in "
       "docs/Data_Collection_Protocol.md. Each enrolled student gave one 10-15 s phone video (straight, "
       "left / right, up / down, smile, glasses on and off), from which 12 frames are taken; each test "
       "session is a 5-10 s video per person (8 frames) on a different day and place from enrollment; "
       "the spoof and challenge clips were recorded with the laptop webcam used in the demo.")
-PENDING = "pending: recorded data"
-own_rows = [["Enrolled identities", "30-50", OWN["n_enrolled"] if OWN else PENDING],
+PENDING = "not collected" if FINAL else "pending: recorded data"
+_n_own = (LIV or {}).get("enrollment_bias_check", {}).get("n_people")
+own_rows = [["Enrolled identities", "30-50",
+             OWN["n_enrolled"] if OWN else (f"{_n_own} (photo sets)" if FINAL and _n_own else PENDING)],
             ["Enrollment images per identity (after cleaning)", ">= 10",
              f"{OWN['enrollment_kept_mean']:.1f} on average" if OWN and "enrollment_kept_mean" in OWN
-             else PENDING],
+             else ("phone photos per student (encrypted)" if FINAL and _n_own else PENDING)],
             ["Test sessions (classroom, corridor, low light, occlusion)", ">= 3",
              ("none: same-session holdout (see text)" if HOLDOUT else ", ".join(OWN["per_condition"]))
              if OWN else PENDING],
@@ -554,10 +575,20 @@ P("The kiosk shows a coloured box per face (green PRESENT, amber REVIEW, red UNK
   "(and in strict mode the head-turn prompt) back on top of the live video. Only the box data "
   "travels back, but the browser round trip still limits Colab to a few frames per second, far "
   "below a local camera; nothing is saved.")
-F(FIG / "demo_live_view.jpg", "Live view, rendered by the real pipeline on a demo frame made of public "
-  "LFW photos: an enrolled student during the strict-mode head-turn challenge and a stranger (UNKNOWN).", 14)
-F(FIG / "demo_admin_session.png", "Admin page for one session (demo data): review queue with the reason "
-  "for each flag, and the roster with manual correction and CSV export.", 15)
+if (PFIG / "demo_real_live.jpg").exists():          # frames from our recorded demo (private)
+    F(PFIG / "demo_real_live.jpg", "Live check in Google Colab (default mode): a recognised student "
+      "who was already marked in this lecture is shown as ALREADY MARKED and not counted twice.", 12)
+    if (PFIG / "demo_real_spoof.jpg").exists():
+        F(PFIG / "demo_real_spoof.jpg", "Live spoof attempt in strict mode: a photo of an enrolled "
+          "classmate cannot complete the random head turn, so the attempt ends as SPOOF?.", 15)
+    if (PFIG / "demo_real_admin.jpg").exists():
+        F(PFIG / "demo_real_admin.jpg", "Teacher admin page: the review queue with the reason for every "
+          "flag, including a photo flagged as a possible screen.", 15)
+else:
+    F(FIG / "demo_live_view.jpg", "Live view, rendered by the real pipeline on a demo frame made of public "
+      "LFW photos: an enrolled student during the strict-mode head-turn challenge and a stranger (UNKNOWN).", 14)
+    F(FIG / "demo_admin_session.png", "Admin page for one session (demo data): review queue with the reason "
+      "for each flag, and the roster with manual correction and CSV export.", 15)
 
 # ======================================================== 6. evaluation ====
 H("6. Experiments and evaluation")
@@ -755,6 +786,8 @@ if LIV and "texture" in LIV:
               f"for texture.)")
     P(s)
     F(PFIG / "liveness_texture_own_data.png", "Texture liveness per recording against the threshold (own data).", 14)
+elif PUB and FINAL:
+    pass        # the deployed-model table above and the demo video cover our own attacks
 elif PUB:
     P("Spoof clips recorded with our own demo webcam are optional in this setup (the deployed "
       "model is trained on the public samples and our enrollment videos); if recorded, their "
@@ -792,8 +825,9 @@ if LFW:
       f"embed + quality for every face) took {cr['time_per_frame_ms']:.0f} ms, "
       f"{cr['time_per_face_ms']:.0f} ms per face.")
     P("The synthetic conditions are approximations: real masks change the shape of the lower face "
-      "and real low light adds sensor noise and motion blur together. The own-data results below "
-      "are the ones that count.", italic=True)
+      "and real low light adds sensor noise and motion blur together."
+      + (" The own-data results below are the ones that count." if OWN or not FINAL else ""),
+      italic=True)
 if OWN:
     rows = [[c, r["n"], pct(r["recall"]), pct(r["review_rate_known"]), pct(r["fpir"], 2),
              pct(r["misidentification_rate"], 2)] for c, r in OWN["per_condition"].items()]
@@ -801,9 +835,17 @@ if OWN:
       "Robustness on our own test sessions", widths=[5, 1.5, 2.2, 2.2, 2.2, 2.5])
     F(PFIG / "own_per_condition.png", "Own data: recall and review rate by condition.", 14)
 else:
+    n_own = (LIV or {}).get("enrollment_bias_check", {}).get("n_people")
     TODO("record the class data (MANUAL_STEPS.md Steps 4-5), run the second cell of notebook "
          "section 5 and rebuild (cell 6): own-data EER, open-set results per condition, fairness "
-         "and error analysis appear in Sections 4.1 and 6 automatically.")
+         "and error analysis appear in Sections 4.1 and 6 automatically.",
+         final=("Own-data recognition numbers are not part of this submission. Our class collection "
+                + (f"has {n_own} enrolled volunteers " if n_own else "is small ")
+                + "and separate test sessions on another day were not recorded in time, so an EER "
+                "or per-condition table from it would not be meaningful. The LFW results above and "
+                "the live demonstration in the demo video (recognition, a stranger, the review queue "
+                "and the spoof attack) are our evidence for recognition performance; Section 11 lists "
+                "this as the main limitation."))
 H("6.6 Latency and resources", 2)
 if LFW:
     m = LFW["latency"]["median_ms"]
@@ -848,10 +890,17 @@ if OWN and OWN.get("fairness"):
           "the teacher more manual checks rather than causing more false absences.")
     P(s)
 else:
-    P("LFW has no reliable demographic labels in the scikit-learn release, so fairness is "
-      "measured only on our own data, using the self-reported fields in metadata.csv.")
+    P("LFW has no reliable demographic labels in the scikit-learn release, so fairness "
+      + ("could only be measured on our own data." if FINAL else
+         "is measured only on our own data, using the self-reported fields in metadata.csv."))
     TODO("fill metadata.csv (MANUAL_STEPS.md Step 7) and rerun notebook section 5: the fairness "
-         "tables by gender, skin tone and glasses and their discussion appear here.")
+         "tables by gender, skin tone and glasses and their discussion appear here.",
+         final="We did not collect demographic details from our volunteers, and with a handful of "
+               "people any subgroup comparison would be noise, so we report no subgroup numbers. "
+               "Published evaluations (NIST FRVT Part 3) show that face recognition error rates can "
+               "differ by demographic group, so a real deployment must measure this on its own "
+               "students first. Our design limits the harm: a weaker match leads to teacher review, "
+               "never to an automatic absence, and every flag is explained.")
 H("6.8 Error analysis", 2)
 if LFW:
     e = LFW["errors"]
@@ -982,7 +1031,11 @@ for lead, s in [
 # ======================================================== 9. recommendation ====
 H("9. Deployment recommendation")
 dec, why = decision()
-if not OWN:
+if not OWN and FINAL:
+    P(f"Decision: {dec}. It rests on the public benchmark, our anti-spoof results and the live "
+      f"demonstration; recognition numbers on our own class are still missing (Section 6.5), so "
+      f"the first step is a supervised pilot in one course.")
+elif not OWN:
     P(f"Decision: {dec} (provisional: it is re-derived automatically from the own-data results).")
 elif why:
     P(f"Decision: {dec}. The system works, but our own measurements miss a target we set in "
@@ -1042,7 +1095,10 @@ for lead, s in [
 
 # ======================================================== 11. limits ====
 H("11. Limitations and future work")
-for s in ["The own dataset is small and from one camera; results may not transfer to other rooms or cameras.",
+for s in (["Recognition was not measured on separate test sessions of our own class; this needs "
+           "a few weeks of real lectures with more volunteers before any wider use."]
+          if FINAL and not OWN else []) + [
+          "The own dataset is small and from one camera; results may not transfer to other rooms or cameras.",
           "Hand-crafted texture features generalise poorly across cameras: on the public samples all five "
           "classifiers we tried (and richer colour-LBP features) stayed at a per-recording error of about "
           "20-30%. A CNN trained on a large anti-spoofing set, plus more of our own webcam recordings, "
